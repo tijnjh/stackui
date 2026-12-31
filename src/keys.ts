@@ -12,6 +12,7 @@ import {
   type TextContentType,
 } from "./enums.ts";
 import { type Value, environmentKey, Cell } from "./reactive.ts";
+import type { LazyViewport } from "./lazy.ts";
 import type { SearchModel } from "./search.ts";
 import type { View } from "./view.ts";
 
@@ -41,6 +42,11 @@ export const LabelsHiddenKey = environmentKey(false);
 export const KeyboardTypeKey = environmentKey(KeyboardType.Default);
 export const AutocompleteKey = environmentKey<TextContentType | null>(null);
 export const SubmitLabelKey = environmentKey<SubmitLabel | null>(null);
+/** The scroll view around a lazy stack, for each direction. */
+export const VerticalViewportKey = environmentKey<LazyViewport | null>(null);
+export const HorizontalViewportKey = environmentKey<LazyViewport | null>(null);
+/** What the views in a lazy row keep while the row is away from the screen. */
+export const KeptKey = environmentKey<WeakMap<object, unknown> | null>(null);
 export const RefreshKey = environmentKey<(() => Promise<unknown>) | null>(null);
 /** Runs the action of a button. */
 export const ActionRunnerKey = environmentKey<(action: () => void) => void>((action) => action());

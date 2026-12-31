@@ -201,14 +201,23 @@ export function isLeaving(node: Node): boolean {
   return leaving.has(node);
 }
 
+const appearing = new WeakSet<Node>();
+
+/** A row that appears does not have its final height yet. */
+export function isAppearing(node: Node): boolean {
+  return appearing.has(node);
+}
+
 export function insertAnimated(el: HTMLElement, animation: Animation | null): void {
-  if (!animation || !el.animate) return;
+  if (!animation || !el.animate || el.classList.contains("sui-lazy-gap")) return;
 
   if (el.classList.contains("sui-row")) {
     const height = el.offsetHeight;
+    appearing.add(el);
     el.style.overflowY = "clip";
     void play(el, [{ height: 0, minHeight: 0, opacity: 0 }, { height: `${height}px`, minHeight: 0, opacity: 1 }], animation).then(
       () => {
+        appearing.delete(el);
         if (leaving.has(el)) return;
         el.style.overflowY = "";
         stopAnimations(el);
@@ -226,7 +235,7 @@ export function insertAnimated(el: HTMLElement, animation: Animation | null): vo
 
 export function removeAnimated(el: HTMLElement, animation: Animation | null): void {
   if (leaving.has(el)) return;
-  if (!animation || !el.animate || !el.isConnected) {
+  if (!animation || !el.animate || !el.isConnected || el.classList.contains("sui-lazy-gap")) {
     el.remove();
     return;
   }

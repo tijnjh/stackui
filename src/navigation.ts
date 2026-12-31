@@ -3,7 +3,16 @@ import { adaptSidebar } from "./desktop.ts";
 import { PlatformKey } from "./platform.ts";
 import { h } from "./dom.ts";
 import { TitleDisplayMode, ToolbarItemPlacement } from "./enums.ts";
-import { DismissKey, InNavigationKey, InListKey, InTabsKey, ScreenKey, ScreenModel } from "./keys.ts";
+import {
+  DismissKey,
+  HorizontalViewportKey,
+  InNavigationKey,
+  InListKey,
+  InTabsKey,
+  ScreenKey,
+  ScreenModel,
+  VerticalViewportKey,
+} from "./keys.ts";
 import { type Binding, Scope, type Value, bind, Cell, effect, environment, untracked } from "./reactive.ts";
 import { OutletView, type RoutePath, type StackPage, router } from "./router.ts";
 import { makeScrubbable } from "./scrub.ts";
@@ -29,6 +38,8 @@ export function renderScreen(
   const scope = new Scope();
   scope.provide(ScreenKey, model);
   scope.provide(InListKey, false);
+  scope.provide(VerticalViewportKey, null);
+  scope.provide(HorizontalViewportKey, null);
   if (back) scope.provide(DismissKey, back.action);
 
   const body = h("div", "sui-screen-body sui-box");

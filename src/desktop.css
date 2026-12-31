@@ -482,7 +482,7 @@
     padding-block: 20px !important;
   }
 
-  .sui-section + :is(.sui-section, .sui-row), .sui-row + .sui-section, .sui-section:has(> .sui-section-footer) + .sui-section {
+  .sui-section + :is(.sui-section, .sui-row, .sui-lazy-gap), :is(.sui-row, .sui-lazy-gap) + .sui-section, .sui-section:has(> .sui-section-footer) + .sui-section {
     margin-top: 10px !important;
   }
 
@@ -508,12 +508,12 @@
     padding: 10px var(--sui-row-inset);
   }
 
-  .sui-row + .sui-row {
+  :is(.sui-row, .sui-lazy-gap) + .sui-row {
     min-height: 37px;
     padding-top: 11px;
   }
 
-  .sui-row + .sui-row::before {
+  :is(.sui-row, .sui-lazy-gap) + .sui-row::before {
     inset: 0 var(--sui-row-inset) auto;
   }
 
@@ -544,7 +544,7 @@
   }
 
   .sui-row:has(> .sui-segmented) { padding-block: 8px 12px; }
-  .sui-row + .sui-row:has(> .sui-segmented) { padding-top: 9px; }
+  :is(.sui-row, .sui-lazy-gap) + .sui-row:has(> .sui-segmented) { padding-top: 9px; }
   .sui-row > .sui-segmented { margin-block: -2px; }
   .sui-row > .sui-progress { margin-block: 6px; }
   /* the label stays on the first line, also beside a higher control */
@@ -582,12 +582,13 @@
       border-color: var(--sui-separator);
     }
 
-    .sui-row, .sui-row + .sui-row {
+    .sui-row, :is(.sui-row, .sui-lazy-gap) + .sui-row {
       min-height: 24px;
       padding-block: 4px;
       background: none;
     }
-    .sui-section:not(:last-child) .sui-row:last-child::after, .sui-row + .sui-row::before {
+    .sui-lazy-gap { background: none; }
+    .sui-section:not(:last-child) .sui-row:last-child::after, :is(.sui-row, .sui-lazy-gap) + .sui-row::before {
       inset-inline: var(--sui-separator-start, var(--sui-row-inset)) var(--sui-row-inset);
     }
     .sui-section:not(:last-child) .sui-row:last-child::after {
