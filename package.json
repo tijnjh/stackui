@@ -2,7 +2,26 @@
   "name": "stackui",
   "version": "0.1.0",
   "description": "A SwiftUI-style UI framework for TypeScript",
-  "private": true,
+  "license": "MIT",
+  "author": "Tijn Huisman <hoi@tijn.dev> (https://tijn.dev)",
+  "homepage": "https://stackui.tijn.dev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tijnjh/stackui.git"
+  },
+  "bugs": {
+    "url": "https://github.com/tijnjh/stackui/issues"
+  },
+  "keywords": [
+    "swiftui",
+    "ui",
+    "framework",
+    "typescript",
+    "vite",
+    "ios",
+    "macos",
+    "components"
+  ],
   "type": "module",
   "files": [
     "dist"
@@ -26,7 +45,8 @@
     "build": "rm -rf dist && tsc -p tsconfig.build.json && cp -r src/styles.css src/desktop.css src/touch.css src/styles.css.d.ts src/fonts src/icon.png dist/",
     "build:demo": "vite build demo",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "prepublishOnly": "pnpm build && pnpm test"
   },
   "peerDependencies": {
     "vite": ">=6"
@@ -47,5 +67,8 @@
     "typescript": "^7.1.2",
     "vite": "^8.4.6",
     "vitest": "^5.1.2"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

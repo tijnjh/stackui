@@ -1,6 +1,6 @@
 # StackUI
 
-A UI framework for TypeScript that works like SwiftUI. Components are classes and modifiers are chained methods. The same browser app adapts to iPhone, iPhone Duo, iPad and Mac layouts in light and dark mode.
+A UI framework for TypeScript that works like SwiftUI. Components are classes and modifiers are chained methods. The same browser app adapts to iPhone, iPhone Duo, iPad and Mac layouts in light and dark mode. Try the demo at [stackui.tijn.dev](https://stackui.tijn.dev).
 
 ```ts
 import { Button, ButtonStyle, Color, Component, Font, State, Text, VStack } from "stackui";
@@ -21,6 +21,12 @@ export default class Counter extends Component {
 ```
 
 There is one way to do each thing: a component is a class, state is a decorated property, and a value that changes is a function.
+
+## Install
+
+```sh
+npm install stackui
+```
 
 ## Run the demo
 
@@ -345,3 +351,7 @@ On an iPhone or iPad, Safari draws `Toggle`, `Slider` and `ColorPicker` itself, 
 - Apple devices show San Francisco. Apple does not allow it elsewhere, so other systems show [Pretendard](https://github.com/orioncactus/pretendard), with the letter spacing, capital height and line height of San Francisco. The package includes the font (292 kB, SIL Open Font License), and an Apple device does not download it. Set `--sui-font` to use another font.
 - Built-in views are functions, `Text("a")`, and your own components need `new`. JavaScript cannot call a class without it.
 - Not included: grids, your own gestures, general-purpose popovers and server rendering.
+
+## License
+
+MIT. The bundled Pretendard font is under the SIL Open Font License, see `src/fonts/LICENSE.txt`.
