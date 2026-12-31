@@ -2,7 +2,7 @@
 
 declare namespace StackUI {
   interface Register {
-    path: `/` | `/components/animation` | `/components/controls` | `/components/layout` | `/components` | `/settings` | `/todos/${string}`;
+    path: `/` | `/components/animation` | `/components/controls` | `/components/feed` | `/components/layout` | `/components` | `/settings` | `/todos/${string}`;
   }
 }
 
