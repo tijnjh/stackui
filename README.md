@@ -120,7 +120,7 @@ Browser-reserved shortcuts can take priority, and text editing keeps its usual s
 
 This is a browser interface. The browser owns window buttons, the menu bar, file and date dialogs, color selection and sharing. CSS approximates the glass material within the page. A site cannot sample your wallpaper or read the system glass tint slider. Select menus use the desktop material where the browser supports customizable selects. Elsewhere they open the native menu. Desktop Forward only knows StackUI history observed since mount. Following a direct URL still uses the router's existing parent fallback. Platform detection uses the capabilities the browser reports, which can differ on hybrid devices.
 
-To reproduce the browser checks, run the demo on a free port, then run `node test/desktop.mjs http://127.0.0.1:54179` with that port. Set `CHROMIUM` to use another Chromium than the one of Playwright. The script uses Playwright Chromium and writes PNGs to `evidence/` or to a directory supplied as its second argument.
+To reproduce the browser checks, run the demo on a free port, then run `node test/desktop.mjs http://127.0.0.1:54179` with that port. Set `CHROMIUM` to use another Chromium than the one of Playwright. The script uses Playwright Chromium and writes PNGs to `evidence/` or to a directory supplied as its second argument. `node test/list-layout.mjs` and `node test/lazy-lists.mjs` check the lists, and start their own server.
 
 ## Components
 
@@ -181,6 +181,33 @@ ForEach(() => this.todos, "id", (todo) => Text(todo.title))
 // with a binding to each item, like ForEach($todos) { $todo in ... }
 ForEach.binding(this.$.todos, "id", (todo) => TextField("Title", todo.binding("title")))
 ```
+
+### Long lists
+
+A `List`, `Form` or `Section` only makes the rows of a `ForEach` that are near the screen, so it can have thousands of them. In a `ScrollView`, `LazyVStack` and `LazyHStack` do the same. `VStack` and `HStack` make everything at once.
+
+```ts
+List(
+  ForEach(() => this.posts, "id", (post) =>
+    new PostRow(post).onAppear(() => {
+      if (post === this.posts.at(-1)) this.loadMore();
+    }),
+  ),
+)
+
+ScrollView(
+  new Header(),
+  LazyVStack({ spacing: 12 }, ForEach(() => this.posts, "id", (post) => new PostRow(post))),
+)
+```
+
+- A row that is away from the screen has no elements. Its `@State` stays, also that of the components in it, until its id leaves the list.
+- `.onAppear()` runs when a row comes near the screen, up to one screen before it shows. `.onDisappear()` runs when it is further away, and `.task()` stops then.
+- Rows can have any height. A row that was not on the screen yet gets the average height of the others, so the scroll bar can move a little when you get there. What is on the screen stays in place, also when rows above it come, go or change.
+- Only a `ForEach` directly in the list, a section or the lazy stack is lazy, also in an `If`. The sections of a `ForEach` all exist, but their rows are lazy.
+- A row with the focus stays, also far from the screen.
+- Find in page and print only see the rows that exist.
+- Without a `ResizeObserver`, such as in jsdom, all rows exist.
 
 ## Swipe, refresh and search
 
