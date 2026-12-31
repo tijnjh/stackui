@@ -1,5 +1,5 @@
 {
-  "name": "stackui",
+  "name": "@tijnjh/stackui",
   "version": "0.1.0",
   "description": "A SwiftUI-style UI framework for TypeScript",
   "license": "MIT",

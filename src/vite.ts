@@ -61,7 +61,7 @@ export function stackui(options: StackUIOptions = {}): Plugin {
 
   return {
     name: "stackui",
-    config: () => ({ optimizeDeps: { exclude: ["stackui"] } }),
+    config: () => ({ optimizeDeps: { exclude: ["@tijnjh/stackui"] } }),
     configResolved(config) {
       root = config.root;
       isBuild = config.command === "build";
@@ -139,7 +139,7 @@ declare namespace StackUI {
 }
 
 declare module "virtual:stackui/routes" {
-  const routes: import("stackui").RouteManifest;
+  const routes: import("@tijnjh/stackui").RouteManifest;
   export default routes;
 }
 `;

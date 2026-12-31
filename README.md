@@ -3,7 +3,7 @@
 A UI framework for TypeScript that works like SwiftUI. Components are classes and modifiers are chained methods. The same browser app adapts to iPhone, iPhone Duo, iPad and Mac layouts in light and dark mode. Try the demo at [stackui.tijn.dev](https://stackui.tijn.dev).
 
 ```ts
-import { Button, ButtonStyle, Color, Component, Font, State, Text, VStack } from "stackui";
+import { Button, ButtonStyle, Color, Component, Font, State, Text, VStack } from "@tijnjh/stackui";
 
 export default class Counter extends Component {
   @State accessor count = 0;
@@ -25,7 +25,7 @@ There is one way to do each thing: a component is a class, state is a decorated 
 ## Install
 
 ```sh
-npm install stackui
+npm install @tijnjh/stackui
 ```
 
 ## Run the demo
@@ -41,11 +41,11 @@ Other commands: `pnpm test`, `pnpm typecheck`, `pnpm build` (the package, in `di
 
 ```ts
 // vite.config.ts
-import { stackui } from "stackui/vite";
+import { stackui } from "@tijnjh/stackui/vite";
 export default { plugins: [stackui()] };
 
 // src/main.ts
-import { App } from "stackui";
+import { App } from "@tijnjh/stackui";
 import routes from "virtual:stackui/routes";
 App(routes).mount("#app");
 ```
