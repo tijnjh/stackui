@@ -201,7 +201,7 @@
     padding-right: env(safe-area-inset-right);
     background: var(--sui-screen);
     color: var(--sui-label);
-    font: 400 1.0625rem / 1.294 var(--sui-font);
+    font: 400 max(11px, 1.0625rem + var(--sui-larger-text)) / 1.294 var(--sui-font);
     /* without it, some systems round the width of each letter to whole pixels */
     text-rendering: geometricPrecision;
     --sui-weight: 400;
@@ -359,7 +359,10 @@
 
   .sui-box > .sui-fill-x,
   .sui-zstack > .sui-fill-x {
+    /* Fill the available margin box, including a leading or trailing indent. */
     width: 100%;
+    width: -webkit-fill-available;
+    width: stretch;
   }
 
   .sui-box > .sui-fill-y {
@@ -537,7 +540,7 @@
   }
 
   /* texts in a stack without a spacing are as far apart as the lines of one text */
-  .sui-default-spacing > .sui-text + .sui-text {
+  .sui-vstack.sui-default-spacing > .sui-text + .sui-text {
     margin-top: calc(1lh - 1.193em - 8px - var(--sui-untrimmed));
   }
 

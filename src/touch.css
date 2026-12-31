@@ -408,3 +408,19 @@
     .sui-dialog { padding-top: env(viewport-segment-top 0 1, 50vh); }
   }
 }
+
+/* A full-width button in a row stack needs its own touch target. Share the
+   row's outer insets with the button so a single action still fits in 52pt. */
+.sui-app:not([data-platform="desktop"]) .sui-row {
+  & > .sui-vstack > .sui-button.sui-fill-x:is([data-style="plain"], [data-style="automatic"]):is([data-size="regular"], [data-size="large"]) {
+    min-height: 44px;
+  }
+
+  &:has(> .sui-vstack > .sui-button.sui-fill-x:is([data-style="plain"], [data-style="automatic"]):is([data-size="regular"], [data-size="large"]):first-child) {
+    padding-block-start: 4px;
+  }
+
+  &:has(> .sui-vstack > .sui-button.sui-fill-x:is([data-style="plain"], [data-style="automatic"]):is([data-size="regular"], [data-size="large"]):last-child) {
+    padding-block-end: 4px;
+  }
+}
