@@ -95,9 +95,10 @@ async function exerciseDesktop() {
   assert.equal(await sidebar.evaluate(el => getComputedStyle(el).borderRadius), "0px");
   const accent = await tabs.first().evaluate(el => getComputedStyle(el.querySelector("svg")).color);
   assert.notEqual(accent, await tabs.first().evaluate(el => getComputedStyle(el).color));
-  await resize(600, "desktop");
+  await button("Collapse sidebar").click();
   await button("Expand sidebar").waitFor();
   assert.equal((await sidebar.boundingBox()).width, 60);
+  await button("Expand sidebar").click();
   await page.setViewportSize(desktop);
   await divider.waitFor();
   const box = await divider.boundingBox();
@@ -174,7 +175,7 @@ async function exerciseDesktop() {
   await page.screenshot({ path: directory + "/desktop-scrolled.png" });
   const field = await name.elementHandle();
   const results = [];
-  for (const [width, platform] of [[390, "mobile"], [600, "desktop"], [1120, "desktop"]]) {
+  for (const [width, platform] of [[390, "mobile"], [600, "duo"], [900, "ipad"], [1120, "desktop"]]) {
     await resize(width, platform);
     assert.equal(new URL(page.url()).pathname, "/components/controls");
     assert.equal(await name.inputValue(), "Desktop draft");
@@ -188,7 +189,6 @@ async function exerciseDesktop() {
   }
   console.log("Unchanged route, field identity, focus, draft, switch, slider and stepper. Scroll from 137px:", results);
   assert.equal(await divider.getAttribute("aria-valuenow"), "294");
-  await resize(600, "desktop");
   await button("Collapse sidebar").click();
   await page.screenshot({ path: directory + "/desktop-compact.png" });
   await button("Expand sidebar").click();
@@ -277,7 +277,7 @@ async function exerciseTouch() {
   await list.evaluate(el => { el.scrollTop = 90; });
   const offsets = [];
   for (const [size, platform, vertical] of [
-    [{ width: 540, height: 834 }, "mobile", false],
+    [{ width: 440, height: 834 }, "mobile", false],
     [sizes.ipad, "ipad", true],
     [sizes.outer, "duo", true], [sizes.duo, "duo", true], [sizes.portrait, "duo", false],
     [{ width: 382, height: 580 }, "duo", true], [{ width: 594, height: 368 }, "duo", true],

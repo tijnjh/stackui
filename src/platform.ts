@@ -28,15 +28,19 @@ function duoDisplay({ width, height }: Pick<Screen, "width" | "height">): boolea
     (width === 951 && height >= 585 && height <= 620);
 }
 
+/** The narrowest viewport of each layout, in any window. Known devices are recognized first. */
+const breakpoints = { duo: 466, ipad: 744, desktop: 1024 };
+
 export function detectPlatform(input: Capabilities): Platform {
   const { width, height, fine, hover, anyFine, anyHover, coarse, ipad, folded, screen } = input;
   // An iPad with a trackpad can report a Mac platform and a fine pointer.
   if (ipad) return width >= 600 ? "ipad" : "mobile";
   if (folded || (coarse && (duoDisplay(input) || (screen && duoDisplay(screen))))) return "duo";
-  if (width >= 520 && fine && hover) return "desktop";
-  if (width >= 900 && anyFine && anyHover) return "desktop";
-  if (coarse && width >= 600 && height >= 500) return "ipad";
-  return "mobile";
+  // A conventional phone in landscape is as wide as a tablet, but much shorter.
+  if (width < breakpoints.duo || (coarse && height < 500)) return "mobile";
+  if (width < breakpoints.ipad) return "duo";
+  if (width >= breakpoints.desktop && ((fine && hover) || (anyFine && anyHover))) return "desktop";
+  return "ipad";
 }
 
 export const PlatformKey = environmentKey<() => Platform>(() => "mobile");

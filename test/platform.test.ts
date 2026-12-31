@@ -45,7 +45,7 @@ describe("platform", () => {
     }
     expect(detectPlatform({ ...touch, width: 820, folded: true })).toBe("duo");
     expect(detectPlatform({ ...touch, width: 430, screen: { width: 951, height: 669 } })).toBe("duo");
-    expect(detectPlatform({ ...mouse, width: 951, height: 669 })).toBe("desktop");
+    expect(detectPlatform({ ...mouse, width: 951, height: 669 })).toBe("ipad");
     expect(detectPlatform({ ...touch, width: 390 })).toBe("mobile");
     expect(detectPlatform({ ...touch, width: 375, height: 667 })).toBe("mobile");
   });
@@ -93,16 +93,27 @@ describe("platform", () => {
     expect(root.querySelector(".sui-tab")).toBe(tab);
   });
 
-  it("uses compact desktop chrome in a narrow pointer window, down to phone width", () => {
-    expect(detectPlatform({ ...mouse, width: 520 })).toBe("desktop");
-    expect(detectPlatform({ ...mouse, width: 519 })).toBe("mobile");
+  it("steps through every layout by width in a pointer window", () => {
+    for (const [width, platform] of [[465, "mobile"], [466, "duo"], [743, "duo"], [744, "ipad"],
+      [1023, "ipad"], [1024, "desktop"]] as const) {
+      expect(detectPlatform({ ...mouse, width })).toBe(platform);
+      expect(detectPlatform({ ...mouse, width, height: 400 })).toBe(platform);
+    }
+  });
+
+  it("uses the same widths on touch, but keeps phones in landscape mobile", () => {
+    expect(detectPlatform({ ...touch, width: 465 })).toBe("mobile");
+    expect(detectPlatform({ ...touch, width: 600 })).toBe("duo");
+    expect(detectPlatform({ ...touch, width: 744 })).toBe("ipad");
+    expect(detectPlatform({ ...touch, width: 667, height: 375 })).toBe("mobile");
+    expect(detectPlatform({ ...touch, width: 956, height: 440 })).toBe("mobile");
   });
 
   it("requires both a pointer and hover on a wide hybrid device", () => {
     const hybrid = { ...touch, anyFine: true, anyHover: true };
-    expect(detectPlatform({ ...hybrid, width: 899 })).toBe("ipad");
-    expect(detectPlatform({ ...hybrid, width: 900 })).toBe("desktop");
-    expect(detectPlatform({ ...hybrid, width: 900, anyFine: false })).toBe("ipad");
+    expect(detectPlatform({ ...hybrid, width: 1023 })).toBe("ipad");
+    expect(detectPlatform({ ...hybrid, width: 1024 })).toBe("desktop");
+    expect(detectPlatform({ ...hybrid, width: 1024, anyFine: false })).toBe("ipad");
   });
 
   it("reacts to device changes and removes media and resize listeners when unmounted", () => {
@@ -112,9 +123,9 @@ describe("platform", () => {
       queries.set(query, match);
       return match;
     });
-    resize(960);
+    resize(1100);
     const root = mount(Text("Hello"));
-    expect(root.dataset.platform).toBe("mobile");
+    expect(root.dataset.platform).toBe("ipad");
     const fine = queries.get("(pointer: fine)")!;
     const hover = queries.get("(hover: hover)")!;
     fine.matches = hover.matches = true;
@@ -122,7 +133,7 @@ describe("platform", () => {
     expect(root.dataset.platform).toBe("desktop");
     hover.matches = false;
     hover.dispatchEvent(new Event("change"));
-    expect(root.dataset.platform).toBe("mobile");
+    expect(root.dataset.platform).toBe("ipad");
     const remove = vi.spyOn(hover, "removeEventListener");
     const stop = vi.spyOn(window, "removeEventListener");
     unmount!();

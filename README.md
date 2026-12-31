@@ -56,12 +56,13 @@ Use the same `App(routes).mount("#app")` or `App(new Counter()).mount("#app")` o
 | --- | --- |
 | iPad, including one reporting a Mac platform with multitouch, at least 600 px wide | iPadOS. A narrower iPad window uses phone tabs. |
 | A reported fold or two viewport segments, or a coarse pointer with a recognized Duo display or Safari viewport | iPhone Duo |
-| Primary fine pointer with hover, 520 px or wider | Desktop |
-| Touch as primary input, with a fine pointer and hover also available, 900 px or wider | Desktop |
-| Other coarse pointers with at least 600 × 500 px | iPadOS |
-| Other windows, including conventional phones in landscape | Mobile |
+| Under 466 px wide, or a coarse pointer under 500 px high, such as a conventional phone in landscape | Mobile |
+| 466 to 743 px wide | iPhone Duo |
+| 744 to 1023 px wide | iPadOS |
+| 1024 px or wider, with a fine pointer and hover available | Desktop |
+| 1024 px or wider with touch only | iPadOS |
 
-These are framework defaults, evaluated in order. The thresholds keep a narrow mouse window usable while leaving room for touch controls on a tablet. To pin one mount for tests or previews, pass an optional second argument.
+These are framework defaults, evaluated in order. The first two rows recognize a device. The others apply to every window, so resizing a desktop browser steps through all four layouts. To pin one mount for tests or previews, pass an optional second argument.
 
 ```ts
 App(routes, { platform: "ipad" }).mount("#app");
@@ -88,7 +89,7 @@ When the browser reports two side-by-side viewport segments, grouped lists made 
 
 The desktop layout follows [macOS 27 Golden Gate](https://www.apple.com/os/macos/). Its sidebar reaches the window edges, uses the app tint for icons in the active window and emphasizes the selected item with semibold text. When content scrolls under the title, a uniform translucent toolbar and a thin dividing line keep it legible. These are the [sidebar and scroll-edge conventions Apple demonstrated at WWDC26](https://developer.apple.com/videos/play/wwdc2026/289/). The grouped rows, compact switches, circular picker controls and stacked alert actions follow [Apple's 27 design resources](https://developer.apple.com/design/resources/) and [Mac alert example](https://developer.apple.com/design/human-interface-guidelines/alerts).
 
-Desktop windows narrower than 720 px start with an icon sidebar. Expand or collapse it with the sidebar button. Drag its inside edge to resize it, double-click to reset the width, or focus the divider and use Left, Right, Home and End. The split keeps your preferred width while mounted.
+Windows narrower than 1024 px use the iPad, Duo or mobile layout. Collapse the sidebar to icons, or expand it, with the sidebar button. A mount pinned to `"desktop"` starts with the icon sidebar below 720 px. Drag its inside edge to resize it, double-click to reset the width, or focus the divider and use Left, Right, Home and End. The split keeps your preferred width while mounted.
 
 | Existing API | Desktop behavior |
 | --- | --- |
