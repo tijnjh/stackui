@@ -3,7 +3,7 @@ import { Alignment, Axis, HorizontalAlignment, VerticalAlignment } from "./enums
 import { InListKey, ListStyleKey, RefreshKey } from "./keys.ts";
 import { makeRefreshable } from "./refresh.ts";
 import { makeSwipeable } from "./swipe.ts";
-import { type Value, bind, environment } from "./reactive.ts";
+import { Scope, type Value, bind, environment } from "./reactive.ts";
 import { type Color, type ShapeStyle, applyFill } from "./style.ts";
 import { type Child, type Shape, View, isOptions, mountChildren, setFill } from "./view.ts";
 
@@ -211,23 +211,52 @@ export function Circle(): ShapeView {
 
 class ListView extends View {
   readonly children: Child[];
+  readonly isForm: boolean;
 
-  constructor(children: Child[]) {
+  constructor(children: Child[], isForm = false) {
     super();
     this.children = children;
+    this.isForm = isForm;
   }
 
   protected build(): HTMLElement {
     const content = h("div", "sui-list-content");
-    const el = h("div", "sui-scroll sui-list", {}, content);
+    const el = h("div", `sui-scroll sui-list${this.isForm ? " sui-form" : ""}`, {}, content);
     el.dataset.style = environment(ListStyleKey);
     setFill(el, { x: true, y: true });
     mountRows(content, this.children);
+    alignSeparators(content);
     el.addEventListener("click", selectRow);
     const refresh = environment(RefreshKey);
     if (refresh) makeRefreshable(el, refresh);
     return el;
   }
+}
+
+/** A separator starts at the first text of the row above it, like the default `listRowSeparatorLeading` in SwiftUI. */
+function alignSeparators(content: HTMLElement): void {
+  if (typeof ResizeObserver === "undefined") return;
+  const observer = new ResizeObserver(() => {
+    const isRtl = getComputedStyle(content).direction === "rtl";
+    const starts = [...content.querySelectorAll<HTMLElement>(".sui-row")].map((row) => {
+      const text = row.querySelector(".sui-text:not(.sui-segmented *, .sui-swipe-actions *), .sui-input");
+      if (!text?.getClientRects().length) return { row, start: null };
+      const [outer, inner] = [row.getBoundingClientRect(), text.getBoundingClientRect()];
+      return { row, start: isRtl ? outer.right - inner.right : inner.left - outer.left };
+    });
+    // written after all of them are read, so that the page is laid out once
+    const set = (row: Element | null, name: string, start: number | null) => {
+      if (!(row instanceof HTMLElement) || !row.matches(".sui-row")) return;
+      if (start === null) row.style.removeProperty(name);
+      else row.style.setProperty(name, px(start));
+    };
+    for (const { row, start } of starts) {
+      set(row, "--sui-text-start", start);
+      set(row.nextElementSibling, "--sui-separator-start", start);
+    }
+  });
+  observer.observe(content);
+  Scope.current!.onDispose(() => observer.disconnect());
 }
 
 /** A row stays selected while the page that it opened is there. The router clears it. Other rows only light up. */
@@ -243,15 +272,18 @@ export function List(...children: Child[]): View {
   return new ListView(children).environment(InListKey, true);
 }
 
-/** A list of settings and inputs. */
+/** A list of settings and inputs. On a Mac it has groups, and a `List` has not. */
 export function Form(...children: Child[]): View {
-  return List(...children);
+  return new ListView(children, true).environment(InListKey, true);
 }
 
 function mountRows(container: HTMLElement, children: Child[]): void {
   mountChildren(container, children, (el) => {
     if (el.classList.contains("sui-section")) return el;
     const row = h("div", "sui-row sui-box", {}, el);
+    // a form of macOS shows the names of fields and segmented controls beside them
+    const name = el.matches(".sui-input") ? el.getAttribute("placeholder") : el.matches(".sui-segmented") ? el.getAttribute("aria-label") : null;
+    if (name) row.prepend(h("span", "sui-row-label", { "aria-hidden": "true" }, name));
     setFill(row, { x: true, y: false });
     makeSwipeable(row, el);
     return row;

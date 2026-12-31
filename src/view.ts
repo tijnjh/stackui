@@ -250,6 +250,7 @@ export abstract class View {
   tint(color: Value<Color>): this {
     return this.inheriting("tint", color, (el, { css }) => {
       el.style.setProperty("--sui-tint", css);
+      el.style.setProperty("--sui-chosen-tint", css);
       el.style.setProperty("--sui-tinted-fill", `color-mix(in srgb, ${css} 18%, transparent)`);
     });
   }

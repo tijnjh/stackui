@@ -98,6 +98,7 @@ function renderBar(
     largeTitle.hidden = !isLarge;
     for (const el of [screen, bar]) {
       el.classList.toggle("sui-inline-title", !isLarge);
+      el.classList.toggle("sui-pushed", back !== null);
     }
 
     const itemScope = new Scope();
@@ -129,7 +130,7 @@ function renderBar(
           bar.role = desktop ? "toolbar" : null;
           bar.ariaLabel = desktop ? text || "Navigation" : null;
           if (!principal.length) {
-            const duplicate = isLarge && !desktop && idiom !== "ipad";
+            const duplicate = isLarge && !desktop;
             title.replaceChildren(h(duplicate ? "span" : "h1", "", duplicate ? { "aria-hidden": "true" } : {}, text));
           }
           if (desktop && arrows) {
@@ -188,7 +189,7 @@ function fitVerticalToolbar(bar: HTMLElement, leading: HTMLElement, actions: HTM
     const style = getComputedStyle(bar);
     const available = bar.clientHeight - parseFloat(style.paddingTop) - leading.offsetHeight;
     const count = actions.querySelectorAll(".sui-button").length;
-    const needed = count * 44 + actions.childElementCount * 10;
+    const needed = count * 48 + actions.childElementCount * 12;
     const text = actions.querySelector(".sui-button:not(:has(.sui-symbol, .sui-label))");
     if (style.getPropertyValue("--sui-vertical").trim() !== "1" || (!text && needed <= available)) {
       if (more.parentElement) restore();

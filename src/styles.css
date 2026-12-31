@@ -66,8 +66,8 @@
     --sui-label: light-dark(#000, #fff);
     --sui-label-2: light-dark(rgb(60 60 67 / 0.6), rgb(235 235 245 / 0.6));
     --sui-label-3: light-dark(rgb(60 60 67 / 0.3), rgb(235 235 245 / 0.3));
-    --sui-separator: light-dark(rgb(60 60 67 / 0.29), rgb(84 84 88 / 0.6));
-    --sui-row-separator: light-dark(rgb(60 60 67 / 0.12), rgb(84 84 88 / 0.5));
+    --sui-separator: light-dark(rgb(60 60 67 / 0.12), rgb(84 84 88 / 0.5));
+    --sui-row-separator: var(--sui-separator);
     --sui-fill: light-dark(rgb(118 118 128 / 0.12), rgb(118 118 128 / 0.24));
     --sui-fill-medium: light-dark(rgb(120 120 128 / 0.16), rgb(120 120 128 / 0.32));
     --sui-fill-strong: light-dark(rgb(120 120 128 / 0.2), rgb(120 120 128 / 0.36));
@@ -80,17 +80,29 @@
 
     --sui-tint: var(--sui-blue);
 
+    /* a pixel of the screen */
+    --sui-pixel: 0.3333px;
+
+    /* from the edge of the screen to a group, title or button, and from the edge of a group to its rows */
+    --sui-margin: 16px;
+    --sui-row-inset: 16px;
+
     /* floating surfaces: blurred and saturated content, without reflections */
-    --sui-glass: light-dark(rgb(245 245 247 / 0.55), rgb(44 44 46 / 0.55));
+    --sui-glass: light-dark(rgb(245 245 247 / 0.55), rgb(56 56 57 / 0.55));
     --sui-glass-filter: saturate(2.2) blur(16px);
     --sui-glass-shadow:
-      0 0 0 0.5px light-dark(rgb(0 0 0 / 0.12), rgb(255 255 255 / 0.16)), 0 10px 40px rgb(0 0 0 / 0.1);
+      0 0 0 0.5px light-dark(rgb(0 0 0 / 0.09), rgb(255 255 255 / 0.16)), 0 5px 14px rgb(0 0 0 / 0.02);
     /* a spring without bounce. the duration is 1.46 times the response */
     --sui-spring: linear(
       0, 0.057, 0.179, 0.319, 0.453, 0.571, 0.669, 0.748, 0.811, 0.859, 0.895, 0.923,
       0.944, 0.959, 0.97, 0.979, 0.985, 0.989, 0.992, 0.994, 0.996, 0.997, 0.998, 0.999, 1
     );
     --sui-switch-spring: linear(0, 0.04, 0.137, 0.262, 0.396, 0.525, 0.643, 0.743, 0.826, 0.891, 0.941, 0.976, 1);
+    /* the pill of a tab bar or segmented control: a response of 0.4 and a damping of 0.85, in 0.524 seconds */
+    --sui-pill-spring: linear(
+      0, 0.032, 0.11, 0.213, 0.324, 0.434, 0.537, 0.629, 0.709, 0.777, 0.833, 0.878, 0.913, 0.941, 0.961,
+      0.977, 0.988, 0.995, 1, 1.004, 1.005, 1.006, 1.006, 1.006, 1.005, 1.005, 1.004, 1.003, 1.003, 1.002, 1
+    );
     /* the bar is 54 high, below the status bar */
     --sui-screen-top: max(10px, env(safe-area-inset-top));
     --sui-sheet-top: max(21px, env(safe-area-inset-top));
@@ -107,6 +119,18 @@
     /* the background of the page that shows */
     --sui-screen: var(--sui-bg);
     --sui-status-bar: var(--sui-screen);
+  }
+
+  :root.sui-apple {
+    --sui-font: -apple-system, BlinkMacSystemFont, "StackUI Pretendard", system-ui, sans-serif;
+  }
+
+  /* an iPhone Air, Plus or Pro Max has more space at the sides */
+  @media (min-width: 414px) {
+    :root {
+      --sui-margin: 20px;
+      --sui-row-inset: 20px;
+    }
   }
 
   :root:has(.sui-edge-to-edge:not(.sui-page-hidden, .sui-page-hidden *, dialog *) .sui-list:not([data-style="plain"], dialog *)) {
@@ -489,6 +513,15 @@
     --sui-untrimmed: 0px;
   }
 
+  /* a line is a little higher in SwiftUI, which rounds up to a pixel of the screen. browsers round to whole points */
+  .sui-text:not(:empty) {
+    min-height: round(up, 1.193em, var(--sui-pixel));
+  }
+
+  .sui-box > .sui-text {
+    flex-shrink: 0;
+  }
+
   .sui-inline {
     display: inline;
   }
@@ -538,8 +571,8 @@
   .sui-app svg {
     display: block;
     flex: none;
-    width: 1.25em;
-    height: 1.25em;
+    width: 1.1667em;
+    height: 1.1667em;
     fill: none;
     stroke: currentColor;
     stroke-width: 2;
@@ -615,8 +648,8 @@
   }
 
   .sui-button:is([data-style="bordered"], [data-style="bordered-prominent"]) {
-    min-height: 36px;
-    padding: 8px 12px;
+    min-height: 34.33px;
+    padding: 7px 12px;
     border-radius: 999px;
   }
 
@@ -631,7 +664,7 @@
 
   .sui-button[data-style="bordered-prominent"]:disabled {
     background: var(--sui-fill-medium);
-    color: var(--sui-label-3) !important;
+    color: var(--sui-disabled-prominent, var(--sui-label-3)) !important;
   }
 
   .sui-button:is([data-style="bordered"], [data-style="bordered-prominent"]):active:not(:disabled) {
@@ -647,8 +680,8 @@
   }
 
   .sui-button:is([data-style="bordered"], [data-style="bordered-prominent"])[data-size="large"] {
-    min-height: 52px;
-    padding: 16px 20px;
+    min-height: 50.33px;
+    padding: 15px 20px;
   }
 
   .sui-button[data-shape="rounded-rectangle"]:is([data-style="bordered"], [data-style="bordered-prominent"]) {
@@ -727,6 +760,7 @@
     .sui-switch {
       width: 64px;
       height: 28px;
+      accent-color: var(--sui-chosen-tint, auto);
     }
 
     .sui-slider {
@@ -735,7 +769,7 @@
 
     /* Safari makes the thumb smaller than it is in an app */
     .sui-slider::-webkit-slider-thumb {
-      width: 38px;
+      width: 37px;
       height: 24px;
     }
 
@@ -752,28 +786,28 @@
       width: 63px;
       height: 28px;
       border-radius: 14px;
-      background: var(--sui-fill-medium);
+      background: var(--sui-label-3);
       cursor: pointer;
-      transition: background-color 0.2s;
+      transition: background-color 0.29s var(--sui-spring);
     }
 
     .sui-switch::before {
       content: "";
       position: absolute;
       inset: 2px auto auto 2px;
-      width: 38px;
+      width: 37px;
       height: 24px;
       border-radius: 12px;
       background: #fff;
-      transition: translate 0.17s var(--sui-switch-spring), scale 0.2s;
+      transition: translate 0.438s var(--sui-spring), scale 0.2s;
     }
 
     .sui-switch:checked {
-      background: var(--sui-green);
+      background: var(--sui-chosen-tint, var(--sui-green));
     }
 
     .sui-switch:checked::before {
-      translate: 21px;
+      translate: 22px;
     }
 
     .sui-switch:active:not(:disabled)::before {
@@ -785,7 +819,7 @@
     }
 
     .sui-switch:dir(rtl):checked::before {
-      translate: -21px;
+      translate: -22px;
     }
 
     .sui-slider {
@@ -793,7 +827,7 @@
       background: none;
       --sui-track: linear-gradient(
         to right,
-        var(--sui-tint) calc(19px + (100% - 38px) * var(--sui-progress)),
+        var(--sui-tint) calc(18.5px + (100% - 37px) * var(--sui-progress)),
         light-dark(rgb(0 0 0 / 0.1), rgb(255 255 255 / 0.1)) 0
       );
     }
@@ -812,7 +846,7 @@
 
     .sui-slider::-webkit-slider-thumb {
       appearance: none;
-      width: 38px;
+      width: 37px;
       height: 24px;
       margin-top: -9px;
       border-radius: 12px;
@@ -821,7 +855,7 @@
     }
 
     .sui-slider::-moz-range-thumb {
-      width: 38px;
+      width: 37px;
       height: 24px;
       border: 0;
       border-radius: 12px;
@@ -884,7 +918,10 @@
   }
 
   .sui-stepper > button + button {
+    border-start-start-radius: 0;
+    border-end-start-radius: 0;
     background: linear-gradient(var(--sui-separator), var(--sui-separator)) left / 1px 24px no-repeat;
+    --sui-separator: light-dark(rgb(60 60 67 / 0.29), rgb(84 84 88 / 0.6));
   }
 
   .sui-stepper > button:active:not(:disabled) {
@@ -905,13 +942,15 @@
   }
 
   .sui-row .sui-menu {
-    color: var(--sui-label-2);
+    color: var(--sui-chosen-tint, var(--sui-label-2));
   }
 
   .sui-menu > select {
     appearance: none;
+    /* as wide as the choice, not as the longest one */
+    field-sizing: content;
     max-width: 100%;
-    padding: 2px 22px 2px 4px;
+    padding: 3.33px 17px 0.67px 4px;
     border: 0;
     border-radius: 6px;
     background: none;
@@ -925,7 +964,8 @@
 
   .sui-menu > svg {
     position: absolute;
-    right: 0;
+    /* the icon has space at its sides */
+    right: -2.33px;
     width: 1em;
     height: 1em;
     pointer-events: none;
@@ -936,7 +976,6 @@
     display: grid;
     grid-template-columns: repeat(var(--sui-count), minmax(0, 1fr));
     min-height: 32px;
-    padding: 2px;
     border-radius: 16px;
     background: var(--sui-fill);
     isolation: isolate;
@@ -947,11 +986,11 @@
     position: absolute;
     z-index: -1;
     inset: 2px auto 2px 2px;
-    width: calc((100% - 4px) / var(--sui-count));
+    width: calc(100% / var(--sui-count) - 4px);
     border-radius: 14px;
     background: light-dark(#fff, rgb(235 235 245 / 0.3));
-    translate: calc(100% * var(--sui-index));
-    transition: translate 0.41s var(--sui-spring);
+    translate: calc((100% + 4px) * var(--sui-index));
+    transition: translate 0.524s var(--sui-pill-spring);
   }
 
   /* close behind the finger */
@@ -972,8 +1011,8 @@
     position: relative;
     display: grid;
     place-items: center;
-    padding: 4px 9.5px;
-    border-radius: 14px;
+    padding: 6px 9.5px;
+    border-radius: 16px;
     font-size: max(11px, 0.8125rem + var(--sui-larger-text));
     text-align: center;
     cursor: pointer;
@@ -1040,6 +1079,19 @@
     accent-color: var(--sui-tint);
   }
 
+  /* the whole pill opens the calendar, without an icon */
+  .sui-app:not([data-platform="desktop"]) .sui-date {
+    position: relative;
+  }
+
+  .sui-app:not([data-platform="desktop"]) .sui-date::-webkit-calendar-picker-indicator {
+    position: absolute;
+    inset: 0;
+    width: auto;
+    height: auto;
+    opacity: 0;
+  }
+
   .sui-progress {
     height: 4px;
     overflow: hidden;
@@ -1063,7 +1115,7 @@
     flex: none;
     width: 20px;
     height: 20px;
-    color: light-dark(rgb(60 60 67), rgb(235 235 245));
+    color: var(--sui-chosen-tint, light-dark(rgb(60 60 67), rgb(235 235 245)));
   }
 
   .sui-spinner > i {
@@ -1100,19 +1152,27 @@
 
   .sui-list {
     --sui-row-radius: 26px;
-    padding-inline: max(16px, calc((100% - 720px) / 2));
+    padding-inline: var(--sui-margin);
     background: var(--sui-grouped);
   }
 
   .sui-list-content {
-    padding-block: 10px 35px;
+    padding-block: 0 35px;
+  }
+
+  .sui-list-content:has(> .sui-section:first-child > .sui-section-header) {
+    padding-top: 10px;
+  }
+
+  .sui-inline-title .sui-list-content:not(:has(> .sui-section:first-child > .sui-section-header)) {
+    padding-top: 35px;
   }
 
   .sui-row {
     flex: none;
     align-items: flex-start;
     min-height: 52px;
-    padding: 15.86px 20px;
+    padding: 15px var(--sui-row-inset);
     background: var(--sui-row);
   }
 
@@ -1129,7 +1189,9 @@
   .sui-row + .sui-row::before {
     content: "";
     position: absolute;
-    inset: 0 20px auto;
+    inset-block: -0.67px auto;
+    /* layout.ts finds where the text of the row above starts */
+    inset-inline: var(--sui-separator-start, var(--sui-row-inset)) var(--sui-row-inset);
     height: 1px;
     background: var(--sui-row-separator);
   }
@@ -1142,7 +1204,7 @@
   /* a section starts closer when it has a header, or when it follows a footer */
   .sui-section:has(> .sui-section-header),
   .sui-section:has(> .sui-section-footer) + .sui-section {
-    margin-top: var(--sui-section-gap, 27.5px) !important;
+    margin-top: var(--sui-section-gap, 27.67px) !important;
   }
 
   .sui-section:first-child {
@@ -1150,12 +1212,27 @@
   }
 
   /* these controls are higher than a line of text, but do not make the row higher */
-  .sui-row :is(.sui-switch, .sui-color) {
+  .sui-row .sui-switch {
     margin-block: -3px;
+    margin-inline-end: -2px;
+  }
+
+  .sui-row > .sui-segmented {
+    margin-block: -0.5px;
   }
 
   .sui-row .sui-stepper {
     margin-block: -5px;
+  }
+
+  /* the text of a field is a little lower than a label */
+  .sui-row-label {
+    display: none;
+  }
+
+  .sui-row input.sui-input {
+    position: relative;
+    top: 1.5px;
   }
 
   .sui-row .sui-menu {
@@ -1397,16 +1474,17 @@
 
   .sui-section-header,
   .sui-section-footer {
-    padding-inline: 20px;
+    padding-inline: var(--sui-row-inset);
+    text-box: trim-both text;
     color: var(--sui-label-2);
     font-size: max(11px, 0.8125rem + var(--sui-larger-text));
     line-height: 1.385;
   }
 
   .sui-section-header {
-    padding-bottom: 10px;
+    padding-bottom: 10.33px;
     font-size: max(11px, 1.0625rem + var(--sui-larger-text));
-    --sui-weight: 500;
+    --sui-weight: 600;
     line-height: 1.294;
   }
 
@@ -1423,7 +1501,7 @@
     display: flex;
     width: 100%;
     min-height: 52px;
-    padding: 15px 20px;
+    padding: 15px var(--sui-row-inset);
     align-items: flex-start;
     border-radius: inherit;
   }
@@ -1577,7 +1655,7 @@
     align-items: center;
     gap: 10px;
     height: var(--sui-bar-height);
-    padding: var(--sui-bar-inset) 16px 10px;
+    padding: var(--sui-bar-inset) var(--sui-margin) 10px;
     pointer-events: none;
   }
 
@@ -1666,7 +1744,14 @@
     height: 44px;
     padding: 0 8px;
     --sui-weight: 500;
-    --sui-button-tint: var(--sui-label);
+    --sui-button-tint: var(--sui-chosen-tint, var(--sui-label));
+  }
+
+  /* as wide as the symbols of San Francisco in a bar */
+  .sui-bar-group svg {
+    width: 26.5px;
+    height: 26.5px;
+    stroke-width: 1.9;
   }
 
   .sui-bar-group .sui-button:not(:has(> :is(.sui-symbol, .sui-label))) {
@@ -1704,6 +1789,8 @@
   }
 
   .sui-bar-title {
+    position: relative;
+    top: 1.5px;
     min-width: 0;
     overflow: hidden;
     --sui-weight: 600;
@@ -1742,6 +1829,7 @@
   }
 
   .sui-back > svg {
+    translate: -1.33px;
     width: 32px;
     height: 32px;
     stroke-width: 2.25;
@@ -1766,7 +1854,7 @@
     flex: none;
     align-self: stretch;
     margin: 0;
-    padding: 3px 16px 8px;
+    padding: 3px var(--sui-margin) 8px;
     font-size: max(11px, 2.125rem + var(--sui-larger-text));
     --sui-weight: 700;
     line-height: 1.206;
@@ -1785,7 +1873,7 @@
   }
 
   .sui-search-top .sui-search {
-    padding: 0 16px 10px;
+    padding: 0 var(--sui-margin) 10px;
   }
 
   .sui-search-top .sui-list > .sui-search {
@@ -1796,7 +1884,7 @@
     display: flex;
     flex: 1;
     align-items: center;
-    gap: 6px;
+    gap: 7px;
     min-width: 0;
     height: 44px;
     padding-inline: 12px;
@@ -1815,8 +1903,13 @@
     color: var(--sui-label);
   }
 
+  .sui-search-field > svg {
+    color: var(--sui-label);
+  }
+
   .sui-search-field > .sui-input::placeholder {
     color: var(--sui-label-2);
+    font-weight: 500;
   }
 
   .sui-search-field > .sui-input::-webkit-search-cancel-button {
@@ -1879,7 +1972,7 @@
     position: absolute;
     z-index: 2;
     inset: 0 0 auto;
-    padding: var(--sui-bar-inset) 16px 10px;
+    padding: var(--sui-bar-inset) var(--sui-margin) 10px;
   }
 
   /* so that the field stays while the content below it scrolls */
@@ -1905,7 +1998,7 @@
   }
 
   .sui-search-bottom.sui-searching > .sui-search {
-    inset-inline: 16px;
+    inset-inline: var(--sui-margin);
   }
 
   .sui-search-bottom .sui-search-field,
@@ -1949,23 +2042,27 @@
     position: absolute;
     z-index: 3;
     inset: auto 0 21px;
-    display: flex;
-    width: min(100% - 42px, var(--sui-count) * 86px + 16px);
+    /* each tab is as wide as the one with the longest title */
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    width: max-content;
+    max-width: calc(100% - 42px);
     height: 62px;
     margin-inline: auto;
-    padding: 5px 8px;
+    padding: 4px 8px;
     border-radius: 31px;
   }
 
   .sui-tab-selection {
     position: absolute;
-    inset: 5px auto 5px 5px;
-    /* the pill is 6 wider than its tab */
-    width: calc((100% - 16px) / var(--sui-count) + 6px);
-    border-radius: 26px;
-    background: light-dark(rgb(0 0 0 / 0.086), rgb(255 255 255 / 0.12));
-    translate: calc((100% - 6px) * var(--sui-index, 0));
-    transition: translate 0.5s var(--sui-spring);
+    inset: 4px auto 4px 4px;
+    /* the pill is 8 wider than its tab */
+    width: calc((100% - 16px) / var(--sui-count) + 8px);
+    border-radius: 27px;
+    background: light-dark(rgb(0 0 0 / 0.056), rgb(0 0 0 / 0.68));
+    translate: calc((100% - 8px) * var(--sui-index, 0));
+    transition: translate 0.524s var(--sui-pill-spring);
   }
 
   .sui-no-selection > .sui-tab-selection {
@@ -1978,12 +2075,11 @@
     flex: 1;
     flex-direction: column;
     align-items: center;
-    justify-content: center;
-    gap: 3px;
+    gap: 1.5px;
     min-width: 0;
-    padding: 0;
+    padding: 6.5px 16px 0;
     border: 0;
-    border-radius: 26px;
+    border-radius: 27px;
     background: none;
     color: var(--sui-label);
     font-size: 0.625rem;
@@ -1997,6 +2093,25 @@
   .sui-app .sui-tab-bar:not(.sui-scrubbing) > .sui-tab[aria-current],
   .sui-app .sui-tab.sui-scrubbed {
     color: var(--sui-tint);
+    --sui-weight: 600;
+  }
+
+  /* the bolder title does not make the tabs wider */
+  .sui-tab[aria-current] > :last-child {
+    margin-inline: -0.5px;
+  }
+
+  /* the tint of the bars and sliders fades to gray behind an alert or popover */
+  .sui-app:has(:is(.sui-alert, .sui-confirmation):not(.sui-closing)) .sui-tab[aria-current] {
+    color: var(--sui-label-3);
+  }
+
+  .sui-app:not([data-platform="desktop"]):has(:is(.sui-alert, .sui-confirmation):not(.sui-closing)) .sui-slider {
+    --sui-tint: var(--sui-gray);
+  }
+
+  .sui-app:not([data-platform="desktop"]):has(:is(.sui-alert, .sui-confirmation):not(.sui-closing)) .sui-row .sui-menu {
+    color: var(--sui-label-3);
   }
 
   .sui-tab-bar,
@@ -2013,17 +2128,17 @@
   }
 
   .sui-tab-icon > svg {
-    width: 24px;
-    height: 24px;
+    width: 27px;
+    height: 27px;
   }
 
   .sui-badge {
     position: absolute;
-    top: -3px;
-    left: 15px;
-    min-width: 18px;
-    padding: 2px 5px;
-    border-radius: 9px;
+    top: -4.5px;
+    left: 22.33px;
+    min-width: 18.33px;
+    padding: 2.17px 5px;
+    border-radius: 9.17px;
     background: var(--sui-red);
     color: #fff;
     font-size: 0.75rem;
@@ -2082,6 +2197,7 @@
     --sui-bg-2: light-dark(#f2f2f7, #2c2c2e);
     --sui-grouped: light-dark(#f2f2f7, #1c1c1e);
     --sui-row: light-dark(#fff, #2c2c2e);
+    --sui-glass: light-dark(rgb(245 245 247 / 0.55), rgb(86 86 90 / 0.55));
   }
 
   .sui-sheet > .sui-panel {
@@ -2092,7 +2208,6 @@
     height: var(--sui-sheet-height);
     border-radius: 38px 38px 0 0;
     background: var(--sui-bg);
-    box-shadow: 0 -4px 40px rgb(0 0 0 / 0.12);
   }
 
   .sui-sheet > .sui-floating {
@@ -2138,6 +2253,10 @@
     background: light-dark(rgb(0 0 0 / 0.26), rgb(255 255 255 / 0.26));
   }
 
+  .sui-grabber-plain::before {
+    display: none;
+  }
+
   .sui-sheet-body {
     flex: 1 1 0;
     min-height: 0;
@@ -2146,8 +2265,8 @@
   }
 
   .sui-sheet-body {
-    --sui-bar-inset: 16px;
-    --sui-bar-height: 70px;
+    --sui-bar-inset: var(--sui-margin);
+    --sui-bar-height: calc(54px + var(--sui-bar-inset));
   }
 
   @media (min-width: 700px) {
@@ -2171,13 +2290,14 @@
   .sui-alert {
     align-items: center;
     justify-content: center;
+    padding-block: env(safe-area-inset-top) max(env(safe-area-inset-bottom), var(--sui-keyboard));
   }
 
   .sui-alert > .sui-panel {
     width: min(320px, calc(100% - 32px));
     padding: 16px;
     border-radius: 34px;
-    background: light-dark(rgb(250 250 252 / 0.8), rgb(44 44 46 / 0.75));
+    background: light-dark(rgb(243 243 246 / 0.8), rgb(44 44 46 / 0.75));
     -webkit-backdrop-filter: saturate(2.2) blur(30px);
     backdrop-filter: saturate(2.2) blur(30px);
     box-shadow: var(--sui-glass-shadow);
@@ -2190,15 +2310,15 @@
 
   .sui-confirmation > .sui-panel {
     position: absolute;
-    width: 241px;
+    width: 240px;
   }
 
   /* these also cover the arrow, which is outside the panel */
   .sui-app .sui-popover-outline,
   .sui-popover-glass {
     position: absolute;
-    inset: -14px 0;
-    width: 100%;
+    inset: -14px;
+    width: calc(100% + 28px);
     height: calc(100% + 28px);
     overflow: visible;
     pointer-events: none;
@@ -2221,26 +2341,28 @@
     display: flex;
     flex-direction: column;
     max-height: calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
-    padding: 16.5px;
+    padding: 16px;
     overflow: auto;
   }
 
   .sui-prompt-text {
-    padding: 6.5px 14px 19px;
+    padding: 6px 14px 20.33px;
   }
 
   .sui-prompt-text > h2 {
     margin: 0;
     font-size: max(11px, 1.0625rem + var(--sui-larger-text));
     --sui-weight: 600;
-    line-height: 1.412;
+    line-height: 1.294;
+    text-box: trim-both text;
   }
 
   .sui-prompt-text > p {
-    margin: 4.5px 0 0;
+    margin: 7.33px 0 0;
     color: var(--sui-label-2);
     font-size: max(11px, 0.9375rem + var(--sui-larger-text));
-    line-height: 1.467;
+    line-height: 1.333;
+    text-box: trim-both text;
   }
 
   .sui-prompt-actions {
@@ -2254,9 +2376,9 @@
     min-height: 48px;
     padding: 10px 14px;
     border-radius: 24px;
-    background: light-dark(rgb(0 0 0 / 0.12), rgb(255 255 255 / 0.145));
+    background: light-dark(rgb(0 0 0 / 0.135), rgb(255 255 255 / 0.13));
     --sui-weight: 500;
-    --sui-button-tint: var(--sui-label);
+    --sui-button-tint: var(--sui-chosen-tint, var(--sui-label));
   }
 
   .sui-app .sui-prompt-actions .sui-button[data-role="destructive"] {

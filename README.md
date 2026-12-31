@@ -56,12 +56,13 @@ Use the same `App(routes).mount("#app")` or `App(new Counter()).mount("#app")` o
 | --- | --- |
 | iPad, including one reporting a Mac platform with multitouch, at least 600 px wide | iPadOS. A narrower iPad window uses phone tabs. |
 | A reported fold or two viewport segments, or a coarse pointer with a recognized Duo display or Safari viewport | iPhone Duo |
-| Primary fine pointer with hover, 520 px or wider | Desktop |
-| Touch as primary input, with a fine pointer and hover also available, 900 px or wider | Desktop |
-| Other coarse pointers with at least 600 × 500 px | iPadOS |
-| Other windows, including conventional phones in landscape | Mobile |
+| Under 466 px wide, or a coarse pointer under 500 px high, such as a conventional phone in landscape | Mobile |
+| 466 to 743 px wide | iPhone Duo |
+| 744 to 1023 px wide | iPadOS |
+| 1024 px or wider, with a fine pointer and hover available | Desktop |
+| 1024 px or wider with touch only | iPadOS |
 
-These are framework defaults, evaluated in order. The thresholds keep a narrow mouse window usable while leaving room for touch controls on a tablet. To pin one mount for tests or previews, pass an optional second argument.
+These are framework defaults, evaluated in order. The first two rows recognize a device. The others apply to every window, so resizing a desktop browser steps through all four layouts. To pin one mount for tests or previews, pass an optional second argument.
 
 ```ts
 App(routes, { platform: "ipad" }).mount("#app");
@@ -72,13 +73,13 @@ Omit the option for live detection. The platform is scoped to the mounted `.sui-
 
 ### iPadOS 27
 
-`TabView` uses a floating bar of labels near the top. At 680 px and above the leading button converts the same tabs into an edge-to-edge sidebar with symbols, labels and live badges. Tap the button again to return to tabs. The app remembers your choice while mounted, including after a compact window hides the sidebar. A navigation push keeps the selected tab. Large titles share a row with toolbar actions, forms keep touch-size rows, and sheets open in the center. A connected keyboard supports Command/Control + 1–9, Command/Control + Option/Alt + S and directional focus within the bar.
+`TabView` uses a floating bar of labels near the top, in one row with the toolbar buttons. At 680 px and above the leading button converts the same tabs into a floating sidebar with symbols, labels and live badges. A landscape window of 1024 px or wider starts with the sidebar. Tap the button again to return to tabs. The app remembers your choice while mounted, including after a compact window hides the sidebar. A navigation push keeps the selected tab. Large titles are below that row, forms keep touch-size rows, and sheets open in the center. A connected keyboard supports Command/Control + 1–9, Command/Control + Option/Alt + S and directional focus within the bar.
 
 This follows Apple's [iPad tab bar and sidebar examples](https://developer.apple.com/design/human-interface-guidelines/tab-bars). StackUI makes the sidebar option available automatically when space permits. You can use the existing routed and selection-bound forms of `TabView`.
 
 ### iPhone Duo and iOS 27.1
 
-The [Duo interface guidelines](https://developer.apple.com/design/human-interface-guidelines/designing-for-iphone-duo) place controls on the physical right on the outer display and in open landscape. Back and toolbar actions go above a vertical, scrubbable tab bar. Tab names remain accessible. Text actions and crowded trailing groups open from More actions. Open portrait uses horizontal bars. A sheet floats above the bottom edge and keeps its drag handle and detents.
+The [Duo interface guidelines](https://developer.apple.com/design/human-interface-guidelines/designing-for-iphone-duo) place controls on the physical right on the outer display and in open landscape. Back and toolbar actions go above a vertical, scrubbable tab bar. Tab names remain accessible. Text actions and crowded trailing groups open from More actions. Open portrait uses horizontal bars. A sheet reaches the bottom edge and keeps its drag handle and detents.
 
 The detector checks [WebKit's Safari viewport ranges](https://webkit.org/blog/18486/) and full display sizes. Try touch viewports of 466 × 678, 951 × 669 and 669 × 951 in sequence to preview folding and rotation. An open, flat device can look like any other touch viewport. Detection is a heuristic when browser zoom, split windows or hidden display metrics obscure the device. A fixed `"duo"` preview still responds to orientation.
 
@@ -86,17 +87,17 @@ When the browser reports two side-by-side viewport segments, grouped lists made 
 
 ### Desktop and macOS 27
 
-The desktop layout follows [macOS 27 Golden Gate](https://www.apple.com/os/macos/). Its sidebar reaches the window edges, uses the app tint for icons in the active window and emphasizes the selected item with semibold text. When content scrolls under the title, a uniform translucent toolbar and a thin dividing line keep it legible. These are the [sidebar and scroll-edge conventions Apple demonstrated at WWDC26](https://developer.apple.com/videos/play/wwdc2026/289/). The grouped rows, compact switches, circular picker controls and stacked alert actions follow [Apple's 27 design resources](https://developer.apple.com/design/resources/) and [Mac alert example](https://developer.apple.com/design/human-interface-guidelines/alerts).
+The desktop layout follows [macOS 27 Golden Gate](https://www.apple.com/os/macos/). Its sidebar reaches the window edges, uses the app tint for icons in the active window and emphasizes the selected item with bold text. When content scrolls under the title, a uniform translucent toolbar and a thin dividing line keep it legible. These are the [sidebar and scroll-edge conventions Apple demonstrated at WWDC26](https://developer.apple.com/videos/play/wwdc2026/289/). The grouped rows, compact switches, circular picker controls and alerts follow [Apple's 27 design resources](https://developer.apple.com/design/resources/) and [Mac alert example](https://developer.apple.com/design/human-interface-guidelines/alerts).
 
-Desktop windows narrower than 720 px start with an icon sidebar. Expand or collapse it with the sidebar button. Drag its inside edge to resize it, double-click to reset the width, or focus the divider and use Left, Right, Home and End. The split keeps your preferred width while mounted.
+Windows narrower than 1024 px use the iPad, Duo or mobile layout. Collapse the sidebar to icons, or expand it, with the sidebar button. A mount pinned to `"desktop"` starts with the icon sidebar below 720 px. Drag its inside edge to resize it, double-click to reset the width, or focus the divider and use Left, Right, Home and End. The split keeps your preferred width while mounted.
 
 | Existing API | Desktop behavior |
 | --- | --- |
 | `TabView`, with routes or a selection binding | Source list with icons, live badges, selection and a detail pane. Selecting the current item still returns to the root or scrolls to the top. |
-| `NavigationStack`, `NavigationLink`, `.toolbar()` | A single inline toolbar title, including for large-title pages. Routed stacks have Back and Forward. A push replaces the detail without a phone slide. |
-| `List`, `Form`, `Section` | Denser rows, compact headers, inset groups, hover and keyboard focus. Plain lists keep their plain background. |
+| `NavigationStack`, `NavigationLink`, `.toolbar()` | A single inline toolbar title, including for large-title pages. Routed stacks show Back and Forward when there is a page to go to. A push replaces the detail without a phone slide. |
+| `List`, `Form`, `Section` | A `Form` has groups, at most 704 px wide. A `List` has rows with lines between them, unless its style is inset grouped. Both have dense rows, compact headers and keyboard focus. |
 | Buttons, fields, toggles, pickers, steppers, sliders and progress indicators | Desktop sizing and focus rings. A stepper has vertical arrows. Return submits a single-line field and keeps it focused if it stays open. |
-| `.sheet()` | A centered, content-sized panel. The mobile drag handle and height detents apply again on mobile. |
+| `.sheet()` | A centered, content-sized panel with its actions at the bottom. The mobile drag handle and height detents apply again on mobile. |
 | `.alert()` and `.confirmationDialog()` | Centered modal prompts. A confirmation shows the supplied Cancel action or provides one. The title visibility setting still applies. |
 | Context menus | Right-click a sidebar item or navigation link, or use Shift-F10. The available commands depend on the target and browser capabilities. |
 
@@ -113,7 +114,7 @@ Browser-reserved shortcuts can take priority, and text editing keeps its usual s
 
 This is a browser interface. The browser owns window buttons, the menu bar, file and date dialogs, color selection and sharing. CSS approximates the glass material within the page. A site cannot sample your wallpaper or read the system glass tint slider. Select menus use the desktop material where the browser supports customizable selects. Elsewhere they open the native menu. Desktop Forward only knows StackUI history observed since mount. Following a direct URL still uses the router's existing parent fallback. Platform detection uses the capabilities the browser reports, which can differ on hybrid devices.
 
-To reproduce the browser checks, run the demo on a free port, then run `node test/desktop.mjs http://127.0.0.1:54179` with that port. The script uses Playwright Chromium and writes PNGs to `evidence/` or to a directory supplied as its second argument.
+To reproduce the browser checks, run the demo on a free port, then run `node test/desktop.mjs http://127.0.0.1:54179` with that port. Set `CHROMIUM` to use another Chromium than the one of Playwright. The script uses Playwright Chromium and writes PNGs to `evidence/` or to a directory supplied as its second argument.
 
 ## Components
 

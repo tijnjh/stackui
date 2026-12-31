@@ -11,45 +11,63 @@ const sourceGap = 13;
 const arrowHalfWidth = 15.5;
 /** The tip would be here if it was sharp. */
 const arrowPoint = 13.75;
-/** The outline is this much higher than the panel at both ends, for the arrow. */
+/** The outline is this much larger than the panel on each side, for the arrow. */
 const outlineMargin = 14;
 /** Between the panel and the sides of the window. */
 const windowMargin = 9.5;
 
 /** The panel starts and ends at this scale, at the tip of its arrow. */
-const smallest = 0.2;
-const openSpring = Animation.spring({ response: (2 * Math.PI) / 17, dampingFraction: 0.76 });
-const closeSpring = Animation.spring({ response: (2 * Math.PI) / 18, dampingFraction: 0.86 });
+const smallest = 0.01;
+const openSpring = Animation.spring({ response: 0.344, dampingFraction: 0.8 });
+const closeSpring = openSpring;
 const fade = (delay: number, duration: number) => new Animation({ delay, duration, easing: "ease-in-out" });
+
+interface Arrow {
+  side: "top" | "bottom" | "left" | "right";
+  /** Where the tip is along that side. */
+  at: number;
+}
 
 interface Placement {
   left: number;
   top: number;
   /** The side of the panel that has the arrow. There is none when the panel covers its source. */
-  arrow: { side: "top" | "bottom"; x: number } | null;
+  arrow: Arrow | null;
 }
 
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(value, max));
 }
 
-/** Above the source, or below it when there is no room, or over it when there is no room at all. */
+/** Beside the source, or above or below it when there is no room, or over it when there is no room at all. */
 export function placePopover(
   source: { x: number; y: number; width: number; height: number },
   panel: { width: number; height: number },
   window: { width: number; height: number; top: number; bottom: number },
 ): Placement {
+  const [highest, lowest] = [window.top + windowMargin, window.height - window.bottom - windowMargin - panel.height];
+  if (lowest >= highest) {
+    const center = source.y + source.height / 2;
+    const top = clamp(center - panel.height / 2, highest, lowest);
+    const at = center - top;
+    // the arrow has to reach the middle of the source, which it cannot at the very top or bottom of the window
+    const canReach = at >= arrowHalfWidth && at <= panel.height - arrowHalfWidth;
+    const after = source.x + source.width + sourceGap;
+    if (canReach && after + panel.width <= window.width - windowMargin) return { left: after, top, arrow: { side: "left", at } };
+    const before = source.x - sourceGap - panel.width;
+    if (canReach && before >= windowMargin) return { left: before, top, arrow: { side: "right", at } };
+  }
+
   const center = source.x + source.width / 2;
   const left = clamp(center - panel.width / 2, windowMargin, window.width - windowMargin - panel.width);
-  const reach = panel.width / 2 - arrowHalfWidth;
-  const x = clamp(center - left, panel.width / 2 - reach, panel.width / 2 + reach);
+  const at = clamp(center - left, arrowHalfWidth, panel.width - arrowHalfWidth);
 
   const above = source.y - sourceGap - panel.height;
-  if (above >= window.top + windowMargin) return { left, top: above, arrow: { side: "bottom", x } };
+  if (above >= window.top + windowMargin) return { left, top: above, arrow: { side: "bottom", at } };
 
   const below = source.y + source.height + sourceGap;
   if (below + panel.height <= window.height - window.bottom - windowMargin) {
-    return { left, top: below, arrow: { side: "top", x } };
+    return { left, top: below, arrow: { side: "top", at } };
   }
 
   const middle = source.y + (source.height - panel.height) / 2;
@@ -65,21 +83,31 @@ const continuousCorner = [
   [0, 0.86841, 0, 1.08849, 0, 1.52866],
 ];
 
-/** The outline of the panel with its arrow, clockwise. The panel starts at a y of `outlineMargin`. */
-export function popoverPath(width: number, height: number, arrow: Placement["arrow"]): string {
+/** The outline of the panel with its arrow. The panel starts at `outlineMargin` in both directions. */
+export function popoverPath(width: number, height: number, arrow: Arrow | null): string {
+  // an arrow on the left or right is one at the top or bottom, mirrored in the diagonal
+  if (arrow?.side === "left") return outlinePath(height, width, { side: "top", at: arrow.at }, true);
+  if (arrow?.side === "right") return outlinePath(height, width, { side: "bottom", at: arrow.at }, true);
+  return outlinePath(width, height, arrow, false);
+}
+
+function outlinePath(width: number, height: number, arrow: Arrow | null, isMirrored: boolean): string {
+  const point = (x: number, y: number) => {
+    const pair = [(outlineMargin + x).toFixed(2), (outlineMargin + y).toFixed(2)];
+    return (isMirrored ? pair.reverse() : pair).join(" ");
+  };
   const corner = (cornerX: number, cornerY: number, isClockwise: boolean) => {
     const isLeft = cornerX === 0;
     const isTop = cornerY === 0;
     // a corner next to the arrow gets the room that the arrow leaves
     const isBesideArrow = arrow?.side === (isTop ? "top" : "bottom");
-    const room = isBesideArrow ? Math.max(0, (isLeft ? arrow!.x : width - arrow!.x) - arrowHalfWidth) : Infinity;
-    const at = (x: number, y: number) =>
-      `${(isLeft ? x : width - x).toFixed(2)} ${(outlineMargin + (isTop ? y : height - y)).toFixed(2)}`;
+    const room = isBesideArrow ? Math.max(0, (isLeft ? arrow!.at : width - arrow!.at) - arrowHalfWidth) : Infinity;
+    const at = (x: number, y: number) => point(isLeft ? x : width - x, isTop ? y : height - y);
 
     if (room < cornerRadius * 1.52866) {
       const radius = Math.min(cornerRadius, room);
       const [start, end] = isClockwise ? [at(radius, 0), at(0, radius)] : [at(0, radius), at(radius, 0)];
-      return `L${start}A${radius} ${radius} 0 0 1 ${end}`;
+      return `L${start}A${radius} ${radius} 0 0 ${isMirrored ? 0 : 1} ${end}`;
     }
     // the corner is symmetrical, so the other direction swaps x and y
     const points = continuousCorner.map((numbers) => {
@@ -97,7 +125,7 @@ export function popoverPath(width: number, height: number, arrow: Placement["arr
     if (arrow?.side !== side) return "";
     const direction = side === "top" ? 1 : -1;
     const edge = side === "top" ? 0 : height;
-    const at = (x: number, out: number) => `${(arrow.x + x * direction).toFixed(2)} ${(outlineMargin + edge - out * direction).toFixed(2)}`;
+    const at = (x: number, out: number) => point(arrow.at + x * direction, edge - out * direction);
     return (
       `L${at(-arrowHalfWidth, 0)}Q${at(-13.75, 0)} ${at(-11.5, 2.25)}L${at(-2, 11.75)}` +
       `Q${at(0, arrowPoint)} ${at(2, 11.75)}L${at(11.5, 2.25)}Q${at(13.75, 0)} ${at(arrowHalfWidth, 0)}`
@@ -169,8 +197,13 @@ export function anchorPopover(panel: HTMLElement, source: HTMLElement): HTMLElem
     const onPixel = (value: number) => `${Math.round(value * devicePixelRatio) / devicePixelRatio}px`;
     panel.style.left = onPixel(left + offset);
     panel.style.top = onPixel(top);
-    const tip = arrow?.side === "top" ? -sourceGap : size.height + sourceGap;
-    panel.style.transformOrigin = arrow ? `${arrow.x}px ${tip}px` : "center";
+    const tip = {
+      left: `${-sourceGap}px ${arrow?.at}px`,
+      right: `${size.width + sourceGap}px ${arrow?.at}px`,
+      top: `${arrow?.at}px ${-sourceGap}px`,
+      bottom: `${arrow?.at}px ${size.height + sourceGap}px`,
+    };
+    panel.style.transformOrigin = arrow ? tip[arrow.side] : "center";
   };
 
   // the first observation comes before the first paint

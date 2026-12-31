@@ -72,9 +72,15 @@ export enum UnitPoint {
 export class LinearGradient {
   readonly css: string;
 
+  /** From one corner to the other. The direction of the line depends on the size of the view. */
+  readonly corner: UnitPoint | null;
+
   /** The gradient starts opposite `endPoint`. */
   constructor(colors: Color[], endPoint = UnitPoint.Bottom) {
-    this.css = `linear-gradient(to ${endPoint}, ${colors.map((color) => color.css).join(", ")})`;
+    this.corner = endPoint.includes(" ") ? endPoint : null;
+    // "to bottom right" in CSS gives the other two corners the same color, which SwiftUI does not do
+    const direction = this.corner ? `var(--sui-diagonal, to ${endPoint})` : `to ${endPoint}`;
+    this.css = `linear-gradient(${direction}, ${colors.map((color) => color.css).join(", ")})`;
   }
 }
 
@@ -85,6 +91,22 @@ export function applyFill(el: HTMLElement, style: ShapeStyle): void {
   el.style.background = isMaterial ? "" : style.css;
   if (isMaterial) el.dataset.material = style;
   else delete el.dataset.material;
+  diagonals.get(el)?.disconnect();
+  if (style instanceof LinearGradient && style.corner) followDiagonal(el, style.corner);
+}
+
+const diagonals = new WeakMap<HTMLElement, ResizeObserver>();
+
+function followDiagonal(el: HTMLElement, corner: UnitPoint): void {
+  if (typeof ResizeObserver === "undefined") return;
+  const x = corner.includes("right") ? 1 : -1;
+  const y = corner.includes("top") ? 1 : -1;
+  const observer = new ResizeObserver(() => {
+    const angle = Math.atan2(x * el.offsetWidth, y * el.offsetHeight);
+    el.style.setProperty("--sui-diagonal", `${angle.toFixed(4)}rad`);
+  });
+  observer.observe(el);
+  diagonals.set(el, observer);
 }
 
 const families: Record<FontDesign, string> = {
@@ -107,27 +129,33 @@ interface FontValues {
   italic: boolean;
   /** Does not follow the text size of the device, like a size in points in SwiftUI. */
   isFixed: boolean;
+  /** The text style. macOS has its own sizes for these, in desktop.css. */
+  style: string | null;
 }
 
 /** Equivalent to SwiftUI's `Font`. Sizes are in points at the default text size and scale with it. */
 export class Font {
   // Use the static receiver directly. A downlevel class alias can be assigned after these initializers.
-  static readonly LargeTitle = this.#style(34, 41, FontWeight.Regular, FontWeight.Bold);
-  static readonly Title = this.#style(28, 34, FontWeight.Regular, FontWeight.Bold);
-  static readonly Title2 = this.#style(22, 28, FontWeight.Regular, FontWeight.Bold);
-  static readonly Title3 = this.#style(20, 25);
-  static readonly Headline = this.#style(17, 22, FontWeight.Semibold);
-  static readonly Body = this.#style(17, 22);
-  static readonly Callout = this.#style(16, 21);
-  static readonly Subheadline = this.#style(15, 20);
-  static readonly Footnote = this.#style(13, 18);
-  static readonly Caption = this.#style(12, 16);
-  static readonly Caption2 = this.#style(11, 13);
+  static readonly LargeTitle = this.#named("large-title", 34, 41, FontWeight.Regular, FontWeight.Bold);
+  static readonly Title = this.#named("title", 28, 34, FontWeight.Regular, FontWeight.Bold);
+  static readonly Title2 = this.#named("title2", 22, 28, FontWeight.Regular, FontWeight.Bold);
+  static readonly Title3 = this.#named("title3", 20, 25);
+  static readonly Headline = this.#named("headline", 17, 22, FontWeight.Semibold);
+  static readonly Body = this.#named("body", 17, 22);
+  static readonly Callout = this.#named("callout", 16, 21);
+  static readonly Subheadline = this.#named("subheadline", 15, 20);
+  static readonly Footnote = this.#named("footnote", 13, 18);
+  static readonly Caption = this.#named("caption", 12, 16);
+  static readonly Caption2 = this.#named("caption2", 11, 13);
 
   readonly #values: FontValues;
 
   constructor(values: FontValues) {
     this.#values = values;
+  }
+
+  static #named(style: string, size: number, lineHeight: number, weight?: FontWeight, boldWeight?: FontWeight): Font {
+    return this.#style(size, lineHeight, weight, boldWeight).#with({ style });
   }
 
   static #style(
@@ -136,7 +164,7 @@ export class Font {
     weight = FontWeight.Regular,
     boldWeight = FontWeight.Semibold,
   ): Font {
-    return new this({ size, lineHeight, weight, boldWeight, family: families[FontDesign.Default], italic: false, isFixed: false });
+    return new this({ size, lineHeight, weight, boldWeight, family: families[FontDesign.Default], italic: false, isFixed: false, style: null });
   }
 
   static system(size: number, options: { weight?: FontWeight; design?: FontDesign } = {}): Font {
@@ -170,16 +198,20 @@ export class Font {
 
   /** `keepWeight` is for elements that have their own `.bold()` or `.fontWeight()`. */
   apply(el: HTMLElement, keepWeight: boolean): void {
-    const { size, lineHeight, weight, boldWeight, family, italic, isFixed } = this.#values;
-    el.style.fontSize = isFixed ? `${size / 16}rem` : `max(11px, ${size / 16}rem + var(--sui-larger-text))`;
-    el.style.lineHeight = String(lineHeight / size);
+    const { size, lineHeight, weight, boldWeight, family, italic, isFixed, style } = this.#values;
+    const larger = style ? "--sui-larger-text" : "--sui-larger-custom-text, var(--sui-larger-text)";
+    const fontSize = isFixed ? `${size / 16}rem` : `max(11px, ${size / 16}rem + var(${larger}))`;
+    el.style.fontSize = style ? `var(--sui-${style}-size, ${fontSize})` : fontSize;
+    el.style.lineHeight = style ? `var(--sui-${style}-leading, ${lineHeight / size})` : String(lineHeight / size);
     el.style.fontFamily = family;
     // the corrected letter spacing is only for the default font and its rounded design, which falls back to it
     const isFitted = family === families[FontDesign.Default] || family === families[FontDesign.Rounded];
     el.style.setProperty("--sui-fit", isFitted ? "1" : "0");
-    el.style.setProperty("--sui-bold", String(boldWeight));
+    // a semibold style of iOS is bold in macOS
+    const weightOf = (value: number) => (style && value === FontWeight.Semibold ? `var(--sui-emphasis, ${value})` : String(value));
+    el.style.setProperty("--sui-bold", weightOf(boldWeight));
     if (italic) el.style.fontStyle = "italic";
-    if (!keepWeight) el.style.setProperty("--sui-weight", String(weight));
+    if (!keepWeight) el.style.setProperty("--sui-weight", weightOf(weight));
   }
 
   #with(changes: Partial<FontValues>): Font {

@@ -13,10 +13,11 @@ export type Interruption = Map<Element, { translate: string; scale: string; opac
 
 const slide = Animation.spring(NavigationSpring);
 
-// the pieces of the bars fade one after the other, at fractions of the 0.5 seconds that the slide takes
-const fadeOutBy = (end: number) => new Animation({ duration: end * 0.5, easing: "ease-out", delay: 0 });
+// the pieces of the bars fade one after the other, at fractions of the time that the slide takes
+const { duration } = slide.timing;
+const fadeOutBy = (end: number) => new Animation({ duration: end * duration, easing: "ease-out", delay: 0 });
 const fadeInFrom = (start: number) =>
-  new Animation({ duration: (1 - start) * 0.5, easing: "ease-in", delay: start * 0.5 });
+  new Animation({ duration: (1 - start) * duration, easing: "ease-in", delay: start * duration });
 
 /** Stops the running transition, and remembers where everything was. */
 export function interrupt(container: HTMLElement, pages: PageElements[]): Interruption {
@@ -37,8 +38,8 @@ export function interrupt(container: HTMLElement, pages: PageElements[]): Interr
   return styles;
 }
 
-/** The page behind moves a third of the distance. */
-const behindOffset = `${-100 / 3}% 0`;
+/** How far the page behind moves. */
+const behindOffset = "-30% 0";
 
 const transitionAnimations = new WeakSet<globalThis.Animation>();
 
