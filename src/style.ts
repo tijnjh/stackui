@@ -155,7 +155,7 @@ export class Font {
   }
 
   static #named(style: string, size: number, lineHeight: number, weight?: FontWeight, boldWeight?: FontWeight): Font {
-    return this.#style(size, lineHeight, weight, boldWeight).#with({ style });
+    return this.#style(size, lineHeight, weight, boldWeight, style);
   }
 
   static #style(
@@ -163,8 +163,9 @@ export class Font {
     lineHeight: number,
     weight = FontWeight.Regular,
     boldWeight = FontWeight.Semibold,
+    style: string | null = null,
   ): Font {
-    return new this({ size, lineHeight, weight, boldWeight, family: families[FontDesign.Default], italic: false, isFixed: false, style: null });
+    return new this({ size, lineHeight, weight, boldWeight, family: families[FontDesign.Default], italic: false, isFixed: false, style });
   }
 
   static system(size: number, options: { weight?: FontWeight; design?: FontDesign } = {}): Font {

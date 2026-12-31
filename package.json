@@ -42,7 +42,7 @@
   },
   "scripts": {
     "dev": "vite demo",
-    "build": "rm -rf dist && tsc -p tsconfig.build.json && cp -r src/styles.css src/desktop.css src/touch.css src/styles.css.d.ts src/fonts src/icon.png dist/",
+    "build": "rm -rf dist && tsc -p tsconfig.build.json && cp -r src/styles.css src/desktop.css src/touch.css src/styles.css.d.ts src/fonts src/icon.png dist/ && node test/built-font.mjs",
     "build:demo": "vite build demo",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
