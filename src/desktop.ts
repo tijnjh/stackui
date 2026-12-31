@@ -4,8 +4,8 @@ import { PlatformKey } from "./platform.ts";
 import { effect, environment } from "./reactive.ts";
 import { Symbol, createIcon, createSymbol } from "./symbols.ts";
 
-const initialWidth = 224;
-const minimumWidth = 168;
+const initialWidth = 144;
+const minimumWidth = 144;
 const minimumDetail = 350;
 const maximumWidth = 400;
 
@@ -29,14 +29,15 @@ export function adaptSidebar(split: HTMLElement, bar: HTMLElement, main: HTMLEle
   // Preserve the user's preferred width, even if a smaller window temporarily constrains it.
   let preferred = initialWidth;
   let collapsed: boolean | undefined;
-  let ipadSidebar = false;
+  let ipadSidebar: boolean | undefined;
   let width = preferred;
   let maximum = maximumWidth;
   const layout = () => {
     const available = split.clientWidth || window.innerWidth;
     if (platform() === "ipad") {
       const canSplit = available >= 680;
-      const open = ipadSidebar && canSplit;
+      // like an iPad, a wide landscape window starts with the sidebar
+      const open = canSplit && (ipadSidebar ?? (available >= 1024 && available > window.innerHeight));
       split.classList.toggle("sui-sidebar-open", open);
       bar.ariaLabel = open ? "Sidebar" : "Tabs";
       toggle.hidden = !canSplit;
@@ -60,7 +61,7 @@ export function adaptSidebar(split: HTMLElement, bar: HTMLElement, main: HTMLEle
     toggle.disabled = available < minimumWidth + minimumDetail;
   };
   toggle.addEventListener("click", () => {
-    if (platform() === "ipad") ipadSidebar = !ipadSidebar;
+    if (platform() === "ipad") ipadSidebar = !split.classList.contains("sui-sidebar-open");
     else collapsed = !split.classList.contains("sui-compact");
     layout();
   });
@@ -114,7 +115,9 @@ export function adaptSidebar(split: HTMLElement, bar: HTMLElement, main: HTMLEle
     const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(entries => {
       if (idiom !== "duo" && entries.some(entry => entry.target === split)) layout();
       if (idiom !== "desktop") {
-        bar.classList.toggle("sui-tabs-scroll", bar.scrollHeight > bar.clientHeight + 1 || bar.scrollWidth > bar.clientWidth + 1);
+        // a badge can hang over the side of the bar, so only the direction of the tabs counts
+        const isVertical = getComputedStyle(bar).flexDirection === "column";
+        bar.classList.toggle("sui-tabs-scroll", isVertical ? bar.scrollHeight > bar.clientHeight + 1 : bar.scrollWidth > bar.clientWidth + 1);
       }
     }) : null;
     if (idiom !== "duo") layout();

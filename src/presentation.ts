@@ -1,4 +1,4 @@
-import { Animation, NavigationSpring, PromptSpring, play, prefersReducedMotion } from "./animation.ts";
+import { Animation, PromptSpring, SheetSpring, play, prefersReducedMotion } from "./animation.ts";
 import { h, uniqueId } from "./dom.ts";
 import { ButtonStyle, PresentationDetent, Visibility } from "./enums.ts";
 import {
@@ -179,11 +179,13 @@ export function presentSheet(
   present(host, isPresented, {
     className: "sui-sheet",
     closesOnBackdrop: true,
-    ...springs(NavigationSpring, below, below),
+    ...springs(SheetSpring, below, below),
     onDismiss: options.onDismiss,
     fill(panel, dismiss) {
       const body = h("div", "sui-sheet-body sui-box");
       const grabber = h("div", "sui-grabber");
+      // like in SwiftUI, only a sheet with another height to go to shows its handle
+      if (detents.length === 1 && detents[0] === PresentationDetent.Large) grabber.classList.add("sui-grabber-plain");
       panel.append(grabber, body);
       mountChildren(body, [content]);
       makeDraggable(panel, grabber, detents, dismiss);

@@ -51,7 +51,7 @@ describe("platform", () => {
   });
 
   it("converts a local iPad tab bar to a sidebar without rebuilding the field or losing selection", () => {
-    resize(1024);
+    resize(800);
     const selection = new Cell(1);
     const root = mount(TabView(selection, Tab("A", Symbol.House, () => Text("A")),
       Tab("B", Symbol.Gear, () => NavigationStack(Form(TextField("Editor", new Cell("Draft"))).navigationTitle("Edit")))), "ipad");
@@ -82,7 +82,8 @@ describe("platform", () => {
     const tab = root.querySelector(".sui-tab");
     const folded = [...queries].find(([query]) => query.includes("device-posture"))![1];
     expect(root.dataset.platform).toBe("ipad");
-    root.querySelector<HTMLButtonElement>(".sui-sidebar-toggle")!.click();
+    // a wide landscape iPad starts with its sidebar
+    expect(root.querySelector("nav")?.ariaLabel).toBe("Sidebar");
     folded.matches = true;
     folded.dispatchEvent(new Event("change"));
     expect(root.dataset.platform).toBe("duo");
@@ -220,9 +221,9 @@ describe("desktop keyboard", () => {
     expect(selection.value).toBe(0);
     const divider = root.querySelector(".sui-splitter")!;
     press(divider, "Home");
-    expect(divider.getAttribute("aria-valuenow")).toBe("168");
+    expect(divider.getAttribute("aria-valuenow")).toBe("144");
     press(divider, "ArrowRight");
-    expect(divider.getAttribute("aria-valuenow")).toBe("178");
+    expect(divider.getAttribute("aria-valuenow")).toBe("154");
     press(divider, "End");
     expect(divider.getAttribute("aria-valuenow")).toBe(divider.getAttribute("aria-valuemax"));
   });

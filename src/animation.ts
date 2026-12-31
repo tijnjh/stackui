@@ -17,7 +17,7 @@ export class Animation {
   static readonly Smooth = Animation.spring({ response: 0.5, dampingFraction: 1 });
   static readonly Snappy = Animation.spring({ response: 0.5, dampingFraction: 0.85 });
   static readonly Bouncy = Animation.spring({ response: 0.5, dampingFraction: 0.7 });
-  static readonly Default = Animation.spring({ response: 0.55, dampingFraction: 1 });
+  static readonly Default = Animation.spring({ response: 0.5, dampingFraction: 1 });
 
   readonly timing: Timing;
 
@@ -58,8 +58,13 @@ export class Animation {
   }
 }
 
-/** The spring of iOS page and sheet transitions. It takes 0.5 seconds. */
-export const NavigationSpring = { response: 0.344, dampingFraction: 1 };
+// These were fitted to the frames of iOS 27 apps.
+
+/** The spring of iOS page transitions. It takes 0.4 seconds. */
+export const NavigationSpring = { response: 0.28, dampingFraction: 1 };
+
+/** The spring of iOS sheets. It takes 0.5 seconds. */
+export const SheetSpring = { response: 0.344, dampingFraction: 1 };
 
 /** The spring of iOS alerts and action sheets. It takes 0.4 seconds. */
 export const PromptSpring = { response: 0.275, dampingFraction: 1 };

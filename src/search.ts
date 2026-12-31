@@ -1,4 +1,4 @@
-import { Animation, NavigationSpring, glide } from "./animation.ts";
+import { Animation, SheetSpring, glide } from "./animation.ts";
 import { h } from "./dom.ts";
 import { type Binding, bind } from "./reactive.ts";
 import { Symbol, createSymbol } from "./symbols.ts";
@@ -31,6 +31,7 @@ export function renderSearch(
   const cancel = h("button", "sui-glass sui-search-cancel", { type: "button", "aria-label": "Cancel" }, createSymbol(Symbol.XMark));
   const el = h("div", "sui-search", { role: "search" }, field, cancel);
   screen.classList.add(isAtBottom ? "sui-search-bottom" : "sui-search-top");
+  bar.classList.add("sui-has-search");
   if (isAtBottom) {
     field.classList.add("sui-glass");
     screen.append(el);
@@ -58,7 +59,7 @@ export function renderSearch(
 
     for (const [index, child] of moving.entries()) {
       const distance = tops[index]! - child.getBoundingClientRect().top;
-      if (distance) glide(child, "translate", `0 ${distance}px`, "0 0", Animation.spring(NavigationSpring));
+      if (distance) glide(child, "translate", `0 ${distance}px`, "0 0", Animation.spring(SheetSpring));
     }
   };
 

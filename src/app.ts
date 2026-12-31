@@ -34,9 +34,11 @@ class AppView extends View {
     el.addEventListener("touchstart", () => {}, { passive: true });
     // in a tab, Safari zooms with two fingers whatever the viewport tag says
     el.addEventListener("gesturestart", (event) => event.preventDefault());
-    // Apple devices have San Francisco, which has the right spacing of its own
+    // Apple devices have San Francisco, which has the right spacing of its own. Chrome has another name for it
+    const isApple = /^(Mac|iP)/.test(navigator.platform);
+    document.documentElement.classList.toggle("sui-apple", isApple);
     const isPretendard = getComputedStyle(el).fontFamily.includes("StackUI Pretendard");
-    el.classList.toggle("sui-pretendard", isPretendard && !/^(Mac|iP)/.test(navigator.platform));
+    el.classList.toggle("sui-pretendard", isPretendard && !isApple);
 
     return () => {
       scope.dispose();
