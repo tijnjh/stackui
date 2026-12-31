@@ -1,0 +1,304 @@
+import { h, px } from "./dom.ts";
+import { Alignment, Axis, HorizontalAlignment, VerticalAlignment } from "./enums.ts";
+import { InListKey, ListStyleKey, RefreshKey } from "./keys.ts";
+import { makeRefreshable } from "./refresh.ts";
+import { makeSwipeable } from "./swipe.ts";
+import { type Value, bind, environment } from "./reactive.ts";
+import { type Color, type ShapeStyle, applyFill } from "./style.ts";
+import { type Child, type Shape, View, isOptions, mountChildren, setFill } from "./view.ts";
+
+interface StackOptions<A> {
+  alignment?: A;
+  spacing?: Value<number>;
+}
+
+type StackArguments<O> = [options: O, ...children: Child[]] | Child[];
+
+function splitOptions<O extends object>(args: StackArguments<O>): [O, Child[]] {
+  const [first, ...rest] = args;
+  return isOptions(first) ? [first as O, rest as Child[]] : [{} as O, args as Child[]];
+}
+
+class StackView extends View {
+  protected override paintsOnBase = true;
+  readonly axis: Axis;
+  readonly options: StackOptions<HorizontalAlignment | VerticalAlignment>;
+  readonly children: Child[];
+
+  constructor(axis: Axis, options: StackOptions<HorizontalAlignment | VerticalAlignment>, children: Child[]) {
+    super();
+    this.axis = axis;
+    this.options = options;
+    this.children = children;
+  }
+
+  protected build(): HTMLElement {
+    const el = h("div", this.axis === Axis.Vertical ? "sui-box sui-vstack" : "sui-hstack");
+    if (this.options.alignment) el.style.alignItems = this.options.alignment;
+    bind(this.options.spacing ?? 8, (spacing) => (el.style.gap = px(spacing)));
+    if (this.options.spacing === undefined) el.classList.add("sui-default-spacing");
+    setFill(el, {});
+    mountChildren(el, this.children);
+    return el;
+  }
+}
+
+export function VStack(...args: StackArguments<StackOptions<HorizontalAlignment>>): View {
+  return new StackView(Axis.Vertical, ...splitOptions<StackOptions<HorizontalAlignment>>(args));
+}
+
+export function HStack(...args: StackArguments<StackOptions<VerticalAlignment>>): View {
+  return new StackView(Axis.Horizontal, ...splitOptions<StackOptions<VerticalAlignment>>(args));
+}
+
+class ZStackView extends View {
+  protected override paintsOnBase = true;
+  readonly alignment: Alignment;
+  readonly children: Child[];
+
+  constructor(alignment: Alignment, children: Child[]) {
+    super();
+    this.alignment = alignment;
+    this.children = children;
+  }
+
+  protected build(): HTMLElement {
+    const el = h("div", "sui-zstack");
+    el.style.placeItems = this.alignment;
+    setFill(el, {});
+    mountChildren(el, this.children);
+    return el;
+  }
+}
+
+/** Later children are in front. */
+export function ZStack(...args: StackArguments<{ alignment?: Alignment }>): View {
+  const [{ alignment = Alignment.Center }, children] = splitOptions<{ alignment?: Alignment }>(args);
+  return new ZStackView(alignment, children);
+}
+
+class SpacerView extends View {
+  readonly minLength: number;
+
+  constructor(minLength: number) {
+    super();
+    this.minLength = minLength;
+  }
+
+  protected build(): HTMLElement {
+    const el = h("div", "sui-spacer");
+    el.style.flexBasis = px(this.minLength);
+    return el;
+  }
+}
+
+export function Spacer(minLength = 0): View {
+  return new SpacerView(minLength);
+}
+
+class DividerView extends View {
+  protected build(): HTMLElement {
+    const el = h("div", "sui-divider", { role: "separator" });
+    setFill(el, { x: true, y: false });
+    return el;
+  }
+}
+
+export function Divider(): View {
+  return new DividerView();
+}
+
+class ScrollViewView extends View {
+  readonly axis: Axis;
+  readonly showsIndicators: boolean;
+  readonly children: Child[];
+
+  constructor(axis: Axis, showsIndicators: boolean, children: Child[]) {
+    super();
+    this.axis = axis;
+    this.showsIndicators = showsIndicators;
+    this.children = children;
+  }
+
+  protected build(): HTMLElement {
+    const isVertical = this.axis === Axis.Vertical;
+    const content = h("div", isVertical ? "sui-box sui-vstack" : "sui-hstack");
+    mountChildren(content, this.children);
+
+    const el = h("div", isVertical ? "sui-scroll" : "sui-scroll-x", {}, content);
+    const refresh = environment(RefreshKey);
+    if (refresh && isVertical) makeRefreshable(el, refresh);
+    if (!this.showsIndicators) el.classList.add("sui-no-indicators");
+    setFill(el, { x: true, y: isVertical });
+    return el;
+  }
+}
+
+export function ScrollView(...args: StackArguments<{ axis?: Axis; showsIndicators?: boolean }>): View {
+  const [options, children] = splitOptions<{ axis?: Axis; showsIndicators?: boolean }>(args);
+  const { axis = Axis.Vertical, showsIndicators = true } = options;
+  return new ScrollViewView(axis, showsIndicators, children);
+}
+
+// Shapes
+
+class ShapeView extends View implements Shape {
+  protected override paintsOnBase = true;
+  readonly clipPath: string;
+  readonly isCircle: boolean;
+  readonly fillStyle: Value<ShapeStyle> | null;
+  readonly strokeStyle: { color: Value<Color>; lineWidth: number } | null;
+
+  constructor(clipPath: string, isCircle = false) {
+    super();
+    this.clipPath = clipPath;
+    this.isCircle = isCircle;
+    this.fillStyle = null;
+    this.strokeStyle = null;
+  }
+
+  fill(style: Value<ShapeStyle>): this {
+    return this.with({ fillStyle: style });
+  }
+
+  /** An outline instead of a filled shape. */
+  stroke(color: Value<Color>, lineWidth = 1): this {
+    return this.with({ strokeStyle: { color, lineWidth } });
+  }
+
+  clip(el: HTMLElement): void {
+    el.style.clipPath = this.clipPath;
+  }
+
+  protected build(): HTMLElement {
+    const el = h("div", "sui-shape");
+    setFill(el, { x: true, y: true });
+
+    const paint = h("div", "sui-shape-paint");
+    if (this.isCircle) paint.classList.add("sui-circle");
+    paint.style.borderRadius = this.isCircle ? "50%" : (/round (.+)\)/.exec(this.clipPath)?.[1] ?? "0");
+    el.append(paint);
+
+    if (this.strokeStyle) {
+      const { color, lineWidth } = this.strokeStyle;
+      bind(color, ({ css }) => (paint.style.border = `${lineWidth}px solid ${css}`));
+    }
+    if (this.fillStyle !== null) bind(this.fillStyle, (style) => applyFill(paint, style));
+    else if (!this.strokeStyle) paint.style.background = "currentColor";
+    return el;
+  }
+}
+
+export type { ShapeView };
+
+export function Rectangle(): ShapeView {
+  return new ShapeView("inset(0)");
+}
+
+export function RoundedRectangle(cornerRadius: number): ShapeView {
+  return new ShapeView(`inset(0 round ${px(cornerRadius)})`);
+}
+
+export function Capsule(): ShapeView {
+  return new ShapeView("inset(0 round 9999px)");
+}
+
+export function Circle(): ShapeView {
+  return new ShapeView("circle(closest-side)", true);
+}
+
+// Lists
+
+class ListView extends View {
+  readonly children: Child[];
+
+  constructor(children: Child[]) {
+    super();
+    this.children = children;
+  }
+
+  protected build(): HTMLElement {
+    const content = h("div", "sui-list-content");
+    const el = h("div", "sui-scroll sui-list", {}, content);
+    el.dataset.style = environment(ListStyleKey);
+    setFill(el, { x: true, y: true });
+    mountRows(content, this.children);
+    el.addEventListener("click", selectRow);
+    const refresh = environment(RefreshKey);
+    if (refresh) makeRefreshable(el, refresh);
+    return el;
+  }
+}
+
+/** A row stays selected while the page that it opened is there. The router clears it. Other rows only light up. */
+function selectRow(event: MouseEvent): void {
+  const row = (event.target as Element).closest(".sui-row > .sui-button");
+  if (!row || (row.matches(".sui-link") && !event.defaultPrevented)) return;
+  row.classList.add("sui-selected");
+  if (!row.matches(".sui-link")) setTimeout(() => row.classList.remove("sui-selected"), 50);
+}
+
+/** A scrolling list. Each child is a row, use `Section` for groups. */
+export function List(...children: Child[]): View {
+  return new ListView(children).environment(InListKey, true);
+}
+
+/** A list of settings and inputs. */
+export function Form(...children: Child[]): View {
+  return List(...children);
+}
+
+function mountRows(container: HTMLElement, children: Child[]): void {
+  mountChildren(container, children, (el) => {
+    if (el.classList.contains("sui-section")) return el;
+    const row = h("div", "sui-row sui-box", {}, el);
+    setFill(row, { x: true, y: false });
+    makeSwipeable(row, el);
+    return row;
+  });
+}
+
+class SectionView extends View {
+  readonly children: Child[];
+  readonly headerText: Value<string> | null;
+  readonly footerText: Value<string> | null = null;
+
+  constructor(headerText: Value<string> | null, children: Child[]) {
+    super();
+    this.headerText = headerText;
+    this.children = children;
+  }
+
+  footer(text: Value<string>): this {
+    return this.with({ footerText: text });
+  }
+
+  protected build(): HTMLElement {
+    const rows = h("div", "sui-rows");
+    const el = h("div", "sui-section", { role: "group" }, rows);
+    setFill(el, { x: true, y: false });
+
+    if (this.headerText !== null) {
+      const header = h("div", "sui-section-header");
+      el.prepend(header);
+      bind(this.headerText, (text) => {
+        header.textContent = text;
+        el.ariaLabel = text;
+      });
+    }
+    if (this.footerText !== null) {
+      const footer = h("div", "sui-section-footer");
+      el.append(footer);
+      bind(this.footerText, (text) => (footer.textContent = text));
+    }
+
+    mountRows(rows, this.children);
+    return el;
+  }
+}
+
+/** The first argument can be a header text. */
+export function Section(...args: [header: string, ...children: Child[]] | Child[]): SectionView {
+  const [first, ...rest] = args;
+  return typeof first === "string" ? new SectionView(first, rest as Child[]) : new SectionView(null, args as Child[]);
+}

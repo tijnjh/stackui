@@ -1,0 +1,51 @@
+{
+  "name": "stackui",
+  "version": "0.1.0",
+  "description": "A SwiftUI-style UI framework for TypeScript",
+  "private": true,
+  "type": "module",
+  "files": [
+    "dist"
+  ],
+  "sideEffects": [
+    "**/*.css",
+    "**/index.js"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./vite": {
+      "types": "./dist/vite.d.ts",
+      "default": "./dist/vite.js"
+    }
+  },
+  "scripts": {
+    "dev": "vite demo",
+    "build": "rm -rf dist && tsc -p tsconfig.build.json && cp -r src/styles.css src/desktop.css src/touch.css src/styles.css.d.ts src/fonts src/icon.png dist/",
+    "build:demo": "vite build demo",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "peerDependencies": {
+    "vite": ">=6"
+  },
+  "peerDependenciesMeta": {
+    "vite": {
+      "optional": true
+    }
+  },
+  "dependencies": {
+    "@preact/signals-core": "^1.15.0",
+    "lucide": "^1.98.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "jsdom": "^31.3.0",
+    "playwright": "^1.66.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}

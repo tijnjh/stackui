@@ -1,0 +1,334 @@
+/* iPadOS 27 and iOS 27.1 keep the phone's type scale, controls, tint and motion. */
+.sui-app:is([data-platform="ipad"], [data-platform="duo"]) {
+  --sui-glass: light-dark(rgb(250 250 252 / 70%), rgb(51 51 54 / 72%));
+  --sui-glass-shadow: inset 0 1px 1px #ffffff38, 0 0 0 0.6px light-dark(#0002, #fff3), 0 6px 26px #00000012;
+
+  .sui-bar-edge::before {
+    background: color-mix(in srgb, var(--sui-edge) 87%, transparent);
+    -webkit-backdrop-filter: blur(20px);
+    backdrop-filter: blur(20px);
+  }
+  .sui-bar-edge::after { display: none; }
+  .sui-bar-edge-visible { border-bottom-color: var(--sui-row-separator); }
+
+  @media (prefers-reduced-transparency: reduce) {
+    --sui-glass: var(--sui-bg-2);
+    .sui-bar-edge::before { background: var(--sui-edge); }
+  }
+}
+
+/* The tab bar converts in place to an edge-to-edge iPad source list. */
+.sui-app[data-platform="ipad"] {
+  .sui-tab-view {
+    --sui-bottom: env(safe-area-inset-bottom);
+    --sui-tabs-height: 56px;
+    --sui-top: calc(var(--sui-screen-top) + var(--sui-tabs-height));
+    flex-direction: row;
+  }
+
+  .sui-tab-content {
+    min-width: 0;
+    --sui-bar-inset: calc(var(--sui-screen-top) + var(--sui-tabs-height));
+    --sui-bar-height: calc(var(--sui-bar-inset) + 60px);
+  }
+
+  /* A local tab can wrap another navigation container. Reserve the tabs once. */
+  .sui-tab-content .sui-screen:not(.sui-has-bar):has(.sui-screen) { padding-top: 0; }
+
+  .sui-tab-bar {
+    inset: var(--sui-screen-top) 0 auto;
+    width: max-content;
+    max-width: calc(100% - 32px);
+    height: 48px;
+    padding: 4px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .sui-tabs-scroll, .sui-tabs-scroll .sui-tab { touch-action: pan-x; }
+  .sui-tab-selection { display: none; }
+
+  .sui-tab, .sui-sidebar-toggle {
+    flex: none;
+    flex-direction: row;
+    border-radius: 22px;
+    padding: 0 16px;
+    font-size: 1.0625rem;
+    white-space: nowrap;
+    color: var(--sui-label);
+  }
+
+  .sui-tab-icon { order: 1; }
+  .sui-tab-icon > svg { display: none; }
+  .sui-badge { position: static; margin-inline-start: 4px; }
+
+  .sui-tab-bar:not(.sui-scrubbing) .sui-tab[aria-current], .sui-tab.sui-scrubbed {
+    background: light-dark(#ffffffde, #ffffff24);
+    box-shadow: inset 0 1px 0 #ffffff17, 0 2px 12px #0000000d;
+    color: var(--sui-tint);
+    --sui-weight: 600;
+  }
+
+  .sui-sidebar-toggle {
+    display: grid;
+    place-items: center;
+    border: 0;
+    width: 48px;
+    padding: 0;
+    background: transparent;
+    cursor: pointer;
+  }
+  .sui-sidebar-toggle[hidden] { display: none; }
+  .sui-sidebar-toggle svg { width: 22px; height: 22px; }
+
+  @media (hover: hover) {
+    .sui-tab:hover, .sui-sidebar-toggle:hover { background: var(--sui-fill); }
+  }
+  .sui-tab:active, .sui-sidebar-toggle:active { background: var(--sui-fill-strong); }
+
+  .sui-sidebar-open {
+    --sui-tabs-height: 0px;
+
+    & > .sui-tab-bar {
+      position: relative;
+      inset: auto;
+      flex: none;
+      flex-direction: column;
+      width: clamp(244px, 24vw, 320px);
+      height: auto;
+      padding: var(--sui-screen-top) 14px 16px;
+      border-radius: 0;
+      background: light-dark(rgb(236 236 240 / 88%), rgb(38 38 41 / 90%));
+      box-shadow: inset -0.5px 0 var(--sui-row-separator);
+      overflow: hidden auto;
+      touch-action: pan-y;
+    }
+
+    & > .sui-tab-bar > .sui-sidebar-toggle {
+      align-self: flex-end;
+      height: 44px;
+      width: 52px;
+      margin-bottom: 10px;
+      background: var(--sui-glass);
+      box-shadow: var(--sui-glass-shadow);
+    }
+    & > .sui-tab-bar > .sui-tab {
+      height: 46px;
+      justify-content: flex-start;
+      gap: 9px;
+      touch-action: pan-y;
+      padding-inline-end: 48px;
+    }
+    .sui-tab > :last-child { overflow: hidden; text-overflow: ellipsis; }
+    .sui-tab-icon { order: 0; position: static; }
+    .sui-tab-icon > svg { display: block; width: 22px; height: 22px; }
+    .sui-badge { position: absolute; inset: 14px 16px auto auto; }
+  }
+
+  /* Keep the page title and its actions on one line beneath the tabs. */
+  .sui-bar:not(dialog *) {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    padding: var(--sui-bar-inset) 28px 8px;
+    gap: 0;
+  }
+  .sui-bar-leading:not(:empty) { margin-inline-end: 12px; }
+  .sui-bar-title:not(dialog *) {
+    text-align: start;
+    opacity: 1;
+    margin-inline-end: 10px;
+  }
+  .sui-bar:not(.sui-inline-title, .sui-bar-collapsed, dialog *) .sui-bar-title {
+    font-size: calc(2.125rem + var(--sui-larger-text));
+    --sui-weight: 700;
+  }
+  .sui-large-title:not(dialog *) { display: none; }
+  .sui-list:not([data-style="plain"], dialog *) { padding-inline: max(28px, (100% - 1080px) / 2); }
+
+  .sui-sheet {
+    align-items: center;
+    padding: 16px;
+  }
+  .sui-sheet > .sui-panel {
+    width: min(540px, 100%);
+    height: min(620px, 100%);
+    margin: 0;
+    border-radius: 38px;
+  }
+  .sui-sheet > .sui-panel::after, .sui-grabber { display: none; }
+}
+
+/* On Duo, only the open inner display in portrait uses conventional horizontal bars. */
+@media (orientation: landscape), (width < 600px) {
+  .sui-app[data-platform="duo"] {
+    --sui-rail: 84px;
+    --sui-rail-top: max(26px, env(safe-area-inset-top));
+    --sui-rail-end: max(26px, env(safe-area-inset-bottom));
+    --sui-tab-space: 0px;
+    @media (orientation: portrait) and (height >= 640px) {
+      --sui-rail-top: max(166px, env(safe-area-inset-top));
+    }
+    @media (orientation: landscape) and (width >= 700px) {
+      --sui-rail-top: max(110px, env(safe-area-inset-top));
+    }
+    @media (orientation: landscape) and (width < 700px) and (height >= 440px) {
+      --sui-rail-end: max(78px, env(safe-area-inset-bottom));
+    }
+
+    .sui-tab-view {
+      --sui-bottom: env(safe-area-inset-bottom);
+      --sui-tab-space: min(calc(8px + 52px * var(--sui-tab-count)), 48dvh);
+    }
+    .sui-tab-bar {
+      inset: auto 18px var(--sui-rail-end) auto;
+      flex-direction: column;
+      width: 48px;
+      height: var(--sui-tab-space);
+      padding: 4px;
+      overflow: hidden auto;
+      scrollbar-width: none;
+    }
+    .sui-tab {
+      flex: none;
+      height: 52px;
+    }
+    .sui-tab > :last-child {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    .sui-tab-icon > svg { width: 23px; height: 23px; }
+    .sui-badge { top: -8px; left: 12px; min-width: 16px; padding: 1px 4px; }
+    .sui-tab-selection {
+      inset: 4px 4px auto;
+      width: 40px;
+      height: 52px;
+      translate: 0 calc(52px * var(--sui-index, 0));
+    }
+    .sui-tabs-scroll, .sui-tabs-scroll .sui-tab {
+      touch-action: pan-y;
+    }
+
+    /* Reserve the physical right edge once, even inside a non-routed tab. */
+    .sui-screen.sui-has-bar:not(dialog *),
+    .sui-tab-content .sui-screen:not(:has(.sui-screen:not(dialog *)), dialog *) {
+      background: var(--sui-screen);
+      padding-right: var(--sui-rail);
+    }
+    .sui-screen.sui-has-bar:not(dialog *) { --sui-top: max(16px, env(safe-area-inset-top)); }
+    .sui-screen.sui-has-bar.sui-inline-title:not(dialog *) { --sui-top: max(54px, env(safe-area-inset-top)); }
+    .sui-bar-edge:not(dialog *) { height: 54px; right: var(--sui-rail); }
+    .sui-list:not([data-style="plain"], dialog *) { padding-inline: 20px 4px; }
+
+    .sui-bar.sui-has-bar:not(dialog *) {
+      --sui-vertical: 1;
+      grid-template-columns: minmax(0, 1fr) var(--sui-rail);
+      grid-template-rows: minmax(0, max-content) minmax(0, max-content);
+      align-content: start;
+      align-items: start;
+      gap: 0;
+      height: calc(100dvh - var(--sui-rail-end) - var(--sui-tab-space) - 6px);
+      padding: var(--sui-rail-top) 0 0;
+      direction: ltr;
+
+      .sui-bar-title {
+        grid-area: 1 / 1 / 3 / 2;
+        position: absolute;
+        inset: calc(16px - var(--sui-rail-top)) 4px auto 20px;
+        text-align: start;
+      }
+      .sui-bar-leading, .sui-bar-trailing {
+        grid-column: 2;
+        flex-direction: column;
+        justify-content: flex-start;
+        padding: 5px 0;
+        min-height: 0;
+        max-height: 100%;
+        pointer-events: auto;
+        scrollbar-width: none;
+      }
+      :is(.sui-bar-leading, .sui-bar-trailing):has(.sui-button ~ .sui-button, .sui-bar-group ~ .sui-bar-group) {
+        overflow-y: auto;
+      }
+      .sui-bar-leading:empty, .sui-bar-trailing:empty { display: none; }
+      .sui-bar-group { flex-direction: column; height: auto; }
+      .sui-bar-group .sui-button { min-width: 44px; padding: 0 6px; }
+      .sui-bar-group .sui-button:not(:has(.sui-symbol, .sui-label)) {
+        max-width: 80px;
+        font-size: 0.875rem;
+        white-space: normal;
+      }
+      .sui-more { grid-column: 2; justify-self: center; margin-top: 5px; }
+      .sui-bar-trailing[popover]:not(:popover-open) { display: none; }
+      .sui-bar-trailing:popover-open {
+        position: fixed;
+        inset: min(var(--sui-menu-top), 35dvh) var(--sui-rail) auto auto;
+        width: min(250px, 100vw - var(--sui-rail) - 12px);
+        max-height: 60dvh;
+        overflow: auto;
+        align-items: stretch;
+        margin: 0;
+        padding: 6px;
+        gap: 0;
+        border: 0;
+        border-radius: 24px;
+        background: var(--sui-glass);
+        box-shadow: var(--sui-glass-shadow);
+        -webkit-backdrop-filter: var(--sui-glass-filter);
+        backdrop-filter: var(--sui-glass-filter);
+
+        .sui-bar-group {
+          background: none;
+          box-shadow: none;
+          -webkit-backdrop-filter: none;
+          backdrop-filter: none;
+        }
+        .sui-bar-group .sui-button {
+          justify-content: flex-start;
+          max-width: none;
+          font-size: 1.0625rem;
+          padding: 0 12px;
+          --sui-button-tint: var(--sui-label);
+        }
+        .sui-button:active { background: var(--sui-fill); }
+        .sui-label > .sui-text { position: static; width: auto; height: auto; clip-path: none; }
+      }
+    }
+  }
+}
+
+/* An inner-display sheet floats just above the bottom edge and keeps its detents. */
+.sui-app[data-platform="duo"] {
+  .sui-sheet { align-items: flex-end; }
+  .sui-sheet > .sui-panel {
+    width: min(654px, 100% - 16px);
+    height: min(var(--sui-sheet-height), 100% - 8px);
+    margin-bottom: 8px;
+    border-radius: 38px;
+  }
+  .sui-sheet > .sui-panel::after { display: none; }
+  .sui-grabber { display: block; }
+  .sui-sheet-body .sui-bar {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .sui-sheet-body .sui-bar-title { text-align: start; }
+
+  /* When the hinge occupies space, keep modal content entirely in one usable segment. */
+  @media (horizontal-viewport-segments: 2) {
+    .sui-dialog { padding-right: calc(100vw - env(viewport-segment-right 0 0, 50vw)); }
+    /* Whole sections can flow across a book fold without splitting a row or its controls. */
+    .sui-list:not([data-style="plain"], dialog *) > .sui-list-content:has(> .sui-section + .sui-section):not(:has(> :not(.sui-section))) {
+      display: grid;
+      grid-template-columns: calc(env(viewport-segment-right 0 0, 50vw) - 40px) minmax(0, 1fr);
+      align-items: start;
+      gap: 28px calc(env(viewport-segment-left 1 0, 50vw) - env(viewport-segment-right 0 0, 50vw) + 40px);
+      --sui-section-gap: 0px;
+
+      & > .sui-section { margin-top: 0; }
+    }
+  }
+  @media (vertical-viewport-segments: 2) {
+    .sui-dialog { padding-top: env(viewport-segment-top 0 1, 50vh); }
+  }
+}

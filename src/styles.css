@@ -1,0 +1,2347 @@
+@layer stackui, stackui-desktop, stackui-touch;
+@import "./desktop.css" layer(stackui-desktop);
+@import "./touch.css" layer(stackui-touch);
+
+@font-face {
+  font-family: "StackUI Pretendard";
+  src: url("./fonts/PretendardStdVariable.woff2") format("woff2");
+  font-weight: 45 920;
+  font-display: block;
+  /* the height of the capitals and of the line in San Francisco. the size also scales the line, so 95.2 / 0.98 */
+  size-adjust: 98%;
+  ascent-override: 97.15%;
+  /* San Francisco has 24.1. Chrome on Linux and Android moves the text up a pixel when it rounds the descent down */
+  descent-override: 23.97%;
+  line-gap-override: 0%;
+  /* the letters it has. without this, an Apple device would load it for Chinese or emoji */
+  unicode-range: U+20-7E, U+A0-52F, U+E3F, U+1D00-1FFF, U+2000-22FF, U+2C60-2C7F, U+A7??;
+}
+
+/* what the text size setting of the device adds to each text */
+@property --sui-larger-text {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+/* registered, so that they can animate */
+@property --sui-swipe {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+@property --sui-swipe-lag {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+@property --sui-swipe-full {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+@layer stackui {
+  :root {
+    color-scheme: light dark;
+
+    --sui-font: -apple-system, "StackUI Pretendard", system-ui, sans-serif;
+
+    --sui-red: light-dark(#ff383c, #ff4245);
+    --sui-orange: light-dark(#ff8d28, #ff9230);
+    --sui-yellow: light-dark(#ffcc00, #ffd600);
+    --sui-green: light-dark(#34c759, #30d158);
+    --sui-mint: light-dark(#00c8b3, #00dac3);
+    --sui-teal: light-dark(#00c3d0, #00d2e0);
+    --sui-cyan: light-dark(#00c0e8, #3cd3fe);
+    --sui-blue: light-dark(#0088ff, #0091ff);
+    --sui-indigo: light-dark(#6155f5, #6d7cff);
+    --sui-purple: light-dark(#cb30e0, #db34f2);
+    --sui-pink: light-dark(#ff2d55, #ff375f);
+    --sui-brown: light-dark(#ac7f5e, #b78a66);
+    --sui-gray: light-dark(#8e8e93, #8e8e93);
+
+    --sui-label: light-dark(#000, #fff);
+    --sui-label-2: light-dark(rgb(60 60 67 / 0.6), rgb(235 235 245 / 0.6));
+    --sui-label-3: light-dark(rgb(60 60 67 / 0.3), rgb(235 235 245 / 0.3));
+    --sui-separator: light-dark(rgb(60 60 67 / 0.29), rgb(84 84 88 / 0.6));
+    --sui-row-separator: light-dark(rgb(60 60 67 / 0.12), rgb(84 84 88 / 0.5));
+    --sui-fill: light-dark(rgb(118 118 128 / 0.12), rgb(118 118 128 / 0.24));
+    --sui-fill-medium: light-dark(rgb(120 120 128 / 0.16), rgb(120 120 128 / 0.32));
+    --sui-fill-strong: light-dark(rgb(120 120 128 / 0.2), rgb(120 120 128 / 0.36));
+
+    --sui-bg: light-dark(#fff, #000);
+    --sui-bg-2: light-dark(#f2f2f7, #1c1c1e);
+    --sui-grouped: light-dark(#f2f2f7, #000);
+    --sui-row: light-dark(#fff, #1c1c1e);
+    --sui-raised: light-dark(#fff, #1c1c1e);
+
+    --sui-tint: var(--sui-blue);
+
+    /* floating surfaces: blurred and saturated content, without reflections */
+    --sui-glass: light-dark(rgb(245 245 247 / 0.55), rgb(44 44 46 / 0.55));
+    --sui-glass-filter: saturate(2.2) blur(16px);
+    --sui-glass-shadow:
+      0 0 0 0.5px light-dark(rgb(0 0 0 / 0.12), rgb(255 255 255 / 0.16)), 0 10px 40px rgb(0 0 0 / 0.1);
+    /* a spring without bounce. the duration is 1.46 times the response */
+    --sui-spring: linear(
+      0, 0.057, 0.179, 0.319, 0.453, 0.571, 0.669, 0.748, 0.811, 0.859, 0.895, 0.923,
+      0.944, 0.959, 0.97, 0.979, 0.985, 0.989, 0.992, 0.994, 0.996, 0.997, 0.998, 0.999, 1
+    );
+    --sui-switch-spring: linear(0, 0.04, 0.137, 0.262, 0.396, 0.525, 0.643, 0.743, 0.826, 0.891, 0.941, 0.976, 1);
+    /* the bar is 54 high, below the status bar */
+    --sui-screen-top: max(10px, env(safe-area-inset-top));
+    --sui-sheet-top: max(21px, env(safe-area-inset-top));
+    --sui-bar-inset: var(--sui-screen-top);
+    --sui-bar-height: calc(54px + var(--sui-bar-inset));
+
+    /* the space that the bars cover */
+    --sui-top: 0px;
+    --sui-bottom: 0px;
+    --sui-keyboard: 0px;
+    --sui-page-shift: 0px;
+    --sui-dialog-shift: 0px;
+
+    /* the background of the page that shows */
+    --sui-screen: var(--sui-bg);
+    --sui-status-bar: var(--sui-screen);
+  }
+
+  :root:has(.sui-edge-to-edge:not(.sui-page-hidden, .sui-page-hidden *, dialog *) .sui-list:not([data-style="plain"], dialog *)) {
+    --sui-screen: var(--sui-grouped);
+  }
+
+  /* the bar continues behind the status bar */
+  :root:has(.sui-screen:not(.sui-page-hidden, .sui-page-hidden *, dialog *) > .sui-bar-edge-visible) {
+    --sui-status-bar: color-mix(in srgb, light-dark(#fcfcfd, var(--sui-screen)) 85%, var(--sui-screen));
+  }
+
+  /* on the home screen, the status bar is above the app, with an inset of 0, or over it */
+  @media ((display-mode: standalone) or (display-mode: fullscreen)) and (pointer: coarse) {
+    :root {
+      --sui-screen-top: env(safe-area-inset-top);
+      --sui-sheet-top: env(safe-area-inset-top);
+    }
+  }
+
+  :root:has(.sui-app) {
+    /* the page itself does not bounce, only the scroll views in it */
+    overscroll-behavior: none;
+  }
+
+  body:has(> * > .sui-app, > .sui-app) {
+    margin: 0;
+    overflow: hidden;
+    background: var(--sui-screen);
+  }
+
+  /*
+    Safari gives the status bar the color of the element at the top of the page. The element must be fixed,
+    as wide as the page and higher than 10px, but it does not have to paint anything.
+  */
+  .sui-status-bar {
+    position: fixed;
+    z-index: 100;
+    inset: 0 0 auto;
+    height: 12px;
+    background-color: var(--sui-status-bar);
+    -webkit-background-clip: text;
+    background-clip: text;
+    pointer-events: none;
+    /* the end of this transition tells the app that the color has changed */
+    transition: background-color 1ms;
+  }
+
+  /* as dark as the page below a sheet or an alert */
+  :root:has(.sui-dialog:not(.sui-confirmation, .sui-closing)) .sui-status-bar {
+    background-color: light-dark(
+      color-mix(in srgb, var(--sui-status-bar) 80%, #000),
+      color-mix(in srgb, var(--sui-status-bar) 55%, #000)
+    );
+  }
+
+  .sui-app,
+  .sui-app *,
+  .sui-app *::before,
+  .sui-app *::after {
+    box-sizing: border-box;
+  }
+
+  .sui-app {
+    top: var(--sui-page-shift);
+    height: 100dvh;
+    /* beside the notch in landscape */
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+    background: var(--sui-screen);
+    color: var(--sui-label);
+    font: 400 1.0625rem / 1.294 var(--sui-font);
+    /* without it, some systems round the width of each letter to whole pixels */
+    text-rendering: geometricPrecision;
+    --sui-weight: 400;
+    --sui-kerning: 0px;
+    --sui-fit: 1;
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+    /* no preview of a link or menu for an image after a long press, and no zoom with two fingers or a double tap */
+    -webkit-touch-callout: none;
+    touch-action: pan-x pan-y;
+    cursor: default;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  /* only on an iPhone or iPad */
+  @supports (-webkit-touch-callout: none) {
+    /* an app behind the status bar starts too short, until the page asks for the full height */
+    @media (display-mode: standalone) or (display-mode: fullscreen) {
+      :root:has(.sui-app),
+      body:has(> * > .sui-app, > .sui-app),
+      .sui-app {
+        height: 100vh;
+      }
+    }
+
+    /* a larger text size adds as many points to a title as to the body, which is 17 by default */
+    .sui-app {
+      font: -apple-system-body;
+      font-family: var(--sui-font);
+      line-height: 1.294;
+      --sui-larger-text: calc(1em - 17px);
+    }
+
+    /* a scroll view bounces on iOS, also when its content fits */
+    .sui-scroll:not(.sui-scroll-x)::after {
+      content: "";
+      position: absolute;
+      inset: 0 auto auto 0;
+      width: 1px;
+      height: calc(100% + 1px);
+      visibility: hidden;
+    }
+  }
+
+  .sui-app :is(button, input, textarea, select) {
+    margin: 0;
+    color: inherit;
+    font: inherit;
+    font-weight: var(--sui-weight);
+  }
+
+  /* the weight is a variable, because the letter spacing depends on it */
+  .sui-app,
+  .sui-app * {
+    font-weight: var(--sui-weight);
+    letter-spacing: var(--sui-kerning);
+  }
+
+  /*
+    San Francisco spaces its letters by size and weight. This gives Pretendard the same widths.
+    Each line is a range of text sizes, with the change in spacing for each pixel of text size.
+    The numbers are a fit to the widths of about 1,700 texts that were measured in SwiftUI.
+  */
+  .sui-pretendard,
+  .sui-pretendard * {
+    /* 0 is regular and 1 is bold */
+    --sui-boldness: calc(
+      (min(var(--sui-weight), 400) - 400) * 0.0033 +
+      (clamp(400, var(--sui-weight), 500) - 400) * 0.0045 +
+      (clamp(500, var(--sui-weight), 600) - 500) * 0.0005 +
+      (clamp(600, var(--sui-weight), 700) - 600) * 0.005 +
+      (max(700, var(--sui-weight)) - 700) * 0.012
+    );
+    --sui-regular-spacing: calc(
+      0.45px -
+      (clamp(10px, 1em, 13px) - 10px) * 0.0217 -
+      (clamp(13px, 1em, 17px) - 13px) * 0.0525 -
+      (clamp(17px, 1em, 20px) - 17px) * 0.0717 -
+      (clamp(20px, 1em, 28px) - 20px) * 0.0375 -
+      (clamp(28px, 1em, 34px) - 28px) * 0.0083 -
+      (max(34px, 1em) - 34px) * 0.0324
+    );
+    --sui-bold-spacing: calc(
+      0.17px -
+      (clamp(10px, 1em, 17px) - 10px) * 0.0029 +
+      (clamp(17px, 1em, 34px) - 17px) * 0.0224 +
+      (max(34px, 1em) - 34px) * 0.0156
+    );
+    letter-spacing: calc(
+      var(--sui-kerning) + var(--sui-fit) * (var(--sui-regular-spacing) + var(--sui-boldness) * var(--sui-bold-spacing))
+    );
+  }
+
+  .sui-app :focus-visible {
+    outline: 3px solid color-mix(in srgb, var(--sui-tint) 60%, transparent);
+    outline-offset: 2px;
+  }
+
+  .sui-app :is(.sui-page, dialog):focus-visible {
+    outline: none;
+  }
+
+  .sui-app [hidden] {
+    display: none !important;
+  }
+
+  .sui-glass {
+    background: var(--sui-glass);
+    -webkit-backdrop-filter: var(--sui-glass-filter);
+    backdrop-filter: var(--sui-glass-filter);
+    box-shadow: var(--sui-glass-shadow);
+  }
+
+  /* layout */
+
+  .sui-box,
+  .sui-hstack,
+  .sui-zstack {
+    position: relative;
+    max-width: 100%;
+  }
+
+  .sui-box {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .sui-hstack {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .sui-zstack {
+    display: grid;
+    grid-template-columns: minmax(0, auto);
+    place-items: center;
+  }
+
+  .sui-zstack > * {
+    grid-area: 1 / 1;
+  }
+
+  /* paint in order, backgrounds stay behind their own view */
+  .sui-box:has(> .sui-background),
+  .sui-hstack:has(> .sui-background),
+  .sui-zstack:has(> .sui-background),
+  .sui-text:has(> .sui-background) {
+    isolation: isolate;
+  }
+
+  .sui-box > .sui-fill-x,
+  .sui-zstack > .sui-fill-x {
+    width: 100%;
+  }
+
+  .sui-box > .sui-fill-y {
+    flex: 1 1 auto;
+  }
+
+  .sui-hstack > .sui-fill-x {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .sui-hstack > .sui-fill-y,
+  .sui-zstack > .sui-fill-y {
+    align-self: stretch;
+  }
+
+  .sui-hstack > .sui-text {
+    min-width: 0;
+  }
+
+  .sui-spacer {
+    flex: 1 1 0;
+    align-self: stretch;
+  }
+
+  .sui-divider {
+    flex: none;
+    height: 0.5px;
+    background: var(--sui-separator);
+  }
+
+  .sui-hstack > .sui-divider {
+    flex: none;
+    align-self: stretch;
+    width: 0.5px;
+    height: auto;
+  }
+
+  .sui-layer {
+    position: absolute;
+    inset: 0;
+    max-width: none;
+    pointer-events: none;
+  }
+
+  .sui-layer > * {
+    pointer-events: auto;
+  }
+
+  .sui-background {
+    z-index: -1;
+  }
+
+  .sui-fixed-size {
+    flex: none;
+    width: max-content;
+    max-width: none;
+  }
+
+  .sui-aspect {
+    min-height: 0;
+  }
+
+  .sui-aspect[data-mode="fill"] {
+    overflow: hidden;
+  }
+
+  .sui-aspect > .sui-fill-y {
+    min-height: 0;
+  }
+
+  .sui-scroll {
+    position: relative;
+    flex: 1 1 var(--sui-scroll-basis, 0px) !important;
+    min-height: 0;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    padding-top: var(--sui-top);
+    padding-bottom: max(var(--sui-bottom), var(--sui-keyboard));
+    scroll-padding-block: var(--sui-top) max(var(--sui-bottom), var(--sui-keyboard));
+  }
+
+  .sui-scroll > .sui-box {
+    justify-content: flex-start;
+  }
+
+  .sui-scroll-x {
+    overflow: auto hidden;
+    overscroll-behavior-x: contain;
+    max-width: 100%;
+  }
+
+  .sui-scroll-x > .sui-hstack {
+    width: max-content;
+    min-width: 100%;
+    max-width: none;
+    justify-content: flex-start;
+  }
+
+  .sui-no-indicators {
+    scrollbar-width: none;
+  }
+
+  .sui-shape {
+    display: grid;
+    place-items: center;
+    container-type: size;
+  }
+
+  .sui-shape-paint {
+    width: 100%;
+    height: 100%;
+  }
+
+  .sui-shape-paint.sui-circle {
+    width: min(100cqw, 100cqh);
+    height: min(100cqw, 100cqh);
+  }
+
+  [data-material] {
+    -webkit-backdrop-filter: var(--sui-glass-filter);
+    backdrop-filter: var(--sui-glass-filter);
+  }
+
+  [data-material="ultra-thin"] {
+    background: light-dark(rgb(255 255 255 / 0.4), rgb(30 30 32 / 0.4));
+  }
+
+  [data-material="thin"] {
+    background: light-dark(rgb(255 255 255 / 0.55), rgb(30 30 32 / 0.55));
+  }
+
+  [data-material="regular"] {
+    background: light-dark(rgb(250 250 252 / 0.72), rgb(30 30 32 / 0.72));
+  }
+
+  [data-material="thick"] {
+    background: light-dark(rgb(250 250 252 / 0.88), rgb(30 30 32 / 0.88));
+  }
+
+  /* text */
+
+  .sui-text {
+    position: relative;
+    display: block;
+    max-width: 100%;
+    overflow-wrap: break-word;
+    white-space: pre-line;
+    /* like in SwiftUI, a text is as high as its letters. the extra line height is only between lines */
+    text-box: trim-both text;
+    --sui-untrimmed: 0px;
+  }
+
+  .sui-inline {
+    display: inline;
+  }
+
+  .sui-line-limit {
+    display: -webkit-box;
+    /* text-box does not work on this kind of box */
+    --sui-untrimmed: calc((1lh - 1.193em) / 2);
+    margin-block: calc(-1 * var(--sui-untrimmed));
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+  }
+
+  /* texts in a stack without a spacing are as far apart as the lines of one text */
+  .sui-default-spacing > .sui-text + .sui-text {
+    margin-top: calc(1lh - 1.193em - 8px - var(--sui-untrimmed));
+  }
+
+  .sui-underline {
+    text-decoration-line: underline;
+  }
+
+  .sui-strikethrough {
+    text-decoration-line: line-through;
+  }
+
+  .sui-underline.sui-strikethrough {
+    text-decoration-line: underline line-through;
+  }
+
+  .sui-image {
+    display: block;
+    max-width: 100%;
+  }
+
+  .sui-resizable {
+    min-height: 0;
+    height: 100%;
+  }
+
+  .sui-symbol {
+    display: block;
+    flex: none;
+  }
+
+  .sui-app svg {
+    display: block;
+    flex: none;
+    width: 1.25em;
+    height: 1.25em;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .sui-symbol-fill svg {
+    fill: currentColor;
+  }
+
+  .sui-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    max-width: 100%;
+  }
+
+  .sui-row .sui-label {
+    gap: 16px;
+  }
+
+  .sui-row .sui-label > .sui-symbol {
+    display: grid;
+    width: 24px;
+    place-items: center;
+    color: var(--sui-foreground, var(--sui-tint));
+  }
+
+  .sui-tappable {
+    cursor: pointer;
+  }
+
+  /* buttons */
+
+  .sui-button {
+    position: relative;
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    max-width: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--sui-foreground, var(--sui-button-tint)) !important;
+    text-align: inherit;
+    text-decoration: none;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-user-select: none;
+    user-select: none;
+    transition: opacity 0.2s, scale 0.2s, background-color 0.2s;
+    --sui-button-tint: var(--sui-tint);
+  }
+
+  .sui-button[data-role="destructive"] {
+    --sui-button-tint: var(--sui-red);
+  }
+
+  .sui-button:active:not(:disabled) {
+    opacity: 0.5;
+    transition-duration: 0s;
+  }
+
+  .sui-button:disabled {
+    cursor: default;
+    color: var(--sui-label-3) !important;
+  }
+
+  .sui-button[data-style="plain"] {
+    color: var(--sui-foreground, inherit) !important;
+  }
+
+  .sui-button:is([data-style="bordered"], [data-style="bordered-prominent"]) {
+    min-height: 36px;
+    padding: 8px 12px;
+    border-radius: 999px;
+  }
+
+  .sui-button[data-style="bordered"] {
+    background: var(--sui-tinted-fill, var(--sui-fill-medium));
+  }
+
+  .sui-button[data-style="bordered-prominent"] {
+    background: var(--sui-button-tint);
+    color: var(--sui-foreground, #fff) !important;
+  }
+
+  .sui-button[data-style="bordered-prominent"]:disabled {
+    background: var(--sui-fill-medium);
+    color: var(--sui-label-3) !important;
+  }
+
+  .sui-button:is([data-style="bordered"], [data-style="bordered-prominent"]):active:not(:disabled) {
+    opacity: 0.75;
+    scale: 0.97;
+  }
+
+  .sui-button:is([data-style="bordered"], [data-style="bordered-prominent"]):is([data-size="mini"], [data-size="small"]) {
+    min-height: 30px;
+    padding: 6px 10px;
+    font-size: max(11px, 0.9375rem + var(--sui-larger-text));
+    line-height: 1.333;
+  }
+
+  .sui-button:is([data-style="bordered"], [data-style="bordered-prominent"])[data-size="large"] {
+    min-height: 52px;
+    padding: 16px 20px;
+  }
+
+  .sui-button[data-shape="rounded-rectangle"]:is([data-style="bordered"], [data-style="bordered-prominent"]) {
+    border-radius: 12px;
+  }
+
+  .sui-button[data-shape="circle"]:is([data-style="bordered"], [data-style="bordered-prominent"]) {
+    aspect-ratio: 1;
+    padding: 6px;
+    border-radius: 50% !important;
+  }
+
+  .sui-file {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    opacity: 0 !important;
+    pointer-events: none;
+  }
+
+  .sui-copied,
+  .sui-has-copied > :not(.sui-copied) {
+    display: none;
+  }
+
+  .sui-has-copied > .sui-copied {
+    display: inline-flex;
+  }
+
+  .sui-button > .sui-fill-x {
+    width: 100%;
+  }
+
+  /* inputs */
+
+  .sui-field {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    max-width: 100%;
+  }
+
+  .sui-field-label {
+    min-width: 0;
+    flex: 0 1 auto;
+  }
+
+  .sui-labels-hidden > .sui-field-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .sui-field > :last-child {
+    flex: none;
+  }
+
+  .sui-slider {
+    min-width: 60px;
+    height: 31px;
+    cursor: pointer;
+    touch-action: pan-y;
+  }
+
+  .sui-app :is(input, textarea, select):disabled {
+    cursor: default;
+    opacity: 0.5;
+  }
+
+  /* an iPhone or iPad draws its own switch and slider */
+  @supports (-webkit-touch-callout: none) {
+    .sui-switch {
+      width: 64px;
+      height: 28px;
+    }
+
+    .sui-slider {
+      accent-color: var(--sui-tint);
+    }
+
+    /* Safari makes the thumb smaller than it is in an app */
+    .sui-slider::-webkit-slider-thumb {
+      width: 38px;
+      height: 24px;
+    }
+
+    /* they already look disabled */
+    .sui-app :is(.sui-switch, .sui-slider):disabled {
+      opacity: 1;
+    }
+  }
+
+  @supports not (-webkit-touch-callout: none) {
+    .sui-switch {
+      appearance: none;
+      position: relative;
+      width: 63px;
+      height: 28px;
+      border-radius: 14px;
+      background: var(--sui-fill-medium);
+      cursor: pointer;
+      transition: background-color 0.2s;
+    }
+
+    .sui-switch::before {
+      content: "";
+      position: absolute;
+      inset: 2px auto auto 2px;
+      width: 38px;
+      height: 24px;
+      border-radius: 12px;
+      background: #fff;
+      transition: translate 0.17s var(--sui-switch-spring), scale 0.2s;
+    }
+
+    .sui-switch:checked {
+      background: var(--sui-green);
+    }
+
+    .sui-switch:checked::before {
+      translate: 21px;
+    }
+
+    .sui-switch:active:not(:disabled)::before {
+      scale: 1.08;
+    }
+
+    .sui-switch:dir(rtl)::before {
+      inset: 2px 2px auto auto;
+    }
+
+    .sui-switch:dir(rtl):checked::before {
+      translate: -21px;
+    }
+
+    .sui-slider {
+      appearance: none;
+      background: none;
+      --sui-track: linear-gradient(
+        to right,
+        var(--sui-tint) calc(19px + (100% - 38px) * var(--sui-progress)),
+        light-dark(rgb(0 0 0 / 0.1), rgb(255 255 255 / 0.1)) 0
+      );
+    }
+
+    .sui-slider::-webkit-slider-runnable-track {
+      height: 6px;
+      border-radius: 3px;
+      background: var(--sui-track);
+    }
+
+    .sui-slider::-moz-range-track {
+      height: 6px;
+      border-radius: 3px;
+      background: var(--sui-track);
+    }
+
+    .sui-slider::-webkit-slider-thumb {
+      appearance: none;
+      width: 38px;
+      height: 24px;
+      margin-top: -9px;
+      border-radius: 12px;
+      background: #fff;
+      box-shadow: 0 0.5px 3px rgb(0 0 0 / 0.16), 0 3px 10px rgb(0 0 0 / 0.12);
+    }
+
+    .sui-slider::-moz-range-thumb {
+      width: 38px;
+      height: 24px;
+      border: 0;
+      border-radius: 12px;
+      background: #fff;
+      box-shadow: 0 0.5px 3px rgb(0 0 0 / 0.16), 0 3px 10px rgb(0 0 0 / 0.12);
+    }
+  }
+
+  .sui-color {
+    flex: none;
+    width: 28px;
+    height: 28px;
+    cursor: pointer;
+  }
+
+  /* the color well of iOS, which Safari draws there itself */
+  @supports not (-webkit-touch-callout: none) {
+    .sui-color {
+      appearance: none;
+      padding: 5px;
+      border: 0;
+      border-radius: 50%;
+      background: conic-gradient(from 90deg, #f00, #fa00ff, #00a3ff, #42ff00, #fff500, #f00);
+      /* a gap between the ring and the color */
+      mask: radial-gradient(circle, #000 8.75px, transparent 9.25px 10.75px, #000 11.25px);
+    }
+
+    .sui-color::-webkit-color-swatch-wrapper {
+      padding: 0;
+    }
+
+    .sui-color::-webkit-color-swatch {
+      border: 0;
+      border-radius: 50%;
+    }
+
+    .sui-color::-moz-color-swatch {
+      border: 0;
+      border-radius: 50%;
+    }
+  }
+
+  .sui-stepper {
+    display: flex;
+    height: 32px;
+    border-radius: 16px;
+    background: var(--sui-fill);
+  }
+
+  .sui-stepper > button {
+    display: grid;
+    place-items: center;
+    width: 47px;
+    padding: 0;
+    border: 0;
+    border-radius: 16px;
+    background: none;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+
+  .sui-stepper > button + button {
+    background: linear-gradient(var(--sui-separator), var(--sui-separator)) left / 1px 24px no-repeat;
+  }
+
+  .sui-stepper > button:active:not(:disabled) {
+    background-color: var(--sui-fill-strong);
+  }
+
+  .sui-stepper > button:disabled {
+    cursor: default;
+    color: var(--sui-label-3);
+  }
+
+  .sui-menu {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    max-width: 100%;
+    color: var(--sui-tint);
+  }
+
+  .sui-row .sui-menu {
+    color: var(--sui-label-2);
+  }
+
+  .sui-menu > select {
+    appearance: none;
+    max-width: 100%;
+    padding: 2px 22px 2px 4px;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    cursor: pointer;
+  }
+
+  .sui-menu > select > option {
+    background: var(--sui-raised);
+    color: var(--sui-label);
+  }
+
+  .sui-menu > svg {
+    position: absolute;
+    right: 0;
+    width: 1em;
+    height: 1em;
+    pointer-events: none;
+  }
+
+  .sui-segmented {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(var(--sui-count), minmax(0, 1fr));
+    min-height: 32px;
+    padding: 2px;
+    border-radius: 16px;
+    background: var(--sui-fill);
+    isolation: isolate;
+  }
+
+  .sui-segmented::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 2px auto 2px 2px;
+    width: calc((100% - 4px) / var(--sui-count));
+    border-radius: 14px;
+    background: light-dark(#fff, rgb(235 235 245 / 0.3));
+    translate: calc(100% * var(--sui-index));
+    transition: translate 0.41s var(--sui-spring);
+  }
+
+  /* close behind the finger */
+  .sui-segmented.sui-scrubbing::before,
+  .sui-scrubbing > .sui-tab-selection {
+    transition-duration: 0.12s;
+  }
+
+  .sui-segmented {
+    touch-action: pan-y;
+  }
+
+  .sui-segmented.sui-no-selection::before {
+    display: none;
+  }
+
+  .sui-segmented > label {
+    position: relative;
+    display: grid;
+    place-items: center;
+    padding: 4px 9.5px;
+    border-radius: 14px;
+    font-size: max(11px, 0.8125rem + var(--sui-larger-text));
+    text-align: center;
+    cursor: pointer;
+  }
+
+  .sui-segmented > label:has(:checked) {
+    --sui-weight: 500;
+  }
+
+  .sui-segmented > label:has(:focus-visible) {
+    outline: 3px solid color-mix(in srgb, var(--sui-tint) 60%, transparent);
+  }
+
+  .sui-segmented input {
+    position: absolute;
+    opacity: 0 !important;
+    pointer-events: none;
+  }
+
+  .sui-input {
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    outline: none !important;
+    caret-color: var(--sui-tint);
+    cursor: text;
+    -webkit-user-select: text;
+    user-select: text;
+    resize: none;
+  }
+
+  textarea.sui-input {
+    field-sizing: content;
+  }
+
+  .sui-editor {
+    min-height: 88px;
+  }
+
+  .sui-input::placeholder {
+    color: var(--sui-label-3);
+    opacity: 1;
+  }
+
+  .sui-input[data-style="rounded-border"] {
+    min-height: 34px;
+    padding: 6px 7px;
+    border: 0.5px solid light-dark(rgb(0 0 0 / 0.2), rgb(255 255 255 / 0.2));
+    border-radius: 6px;
+    background: var(--sui-bg);
+  }
+
+  .sui-input[data-style="rounded-border"]:focus {
+    border-color: var(--sui-tint);
+  }
+
+  .sui-date {
+    padding: 7px 12px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--sui-fill);
+    accent-color: var(--sui-tint);
+  }
+
+  .sui-progress {
+    height: 4px;
+    overflow: hidden;
+    border-radius: 2px;
+    background: var(--sui-fill-strong);
+  }
+
+  .sui-progress > div {
+    height: 100%;
+    border-radius: inherit;
+    min-width: 8px;
+    background: var(--sui-tint);
+  }
+
+  .sui-progress[aria-valuenow="0"] > div {
+    display: none;
+  }
+
+  .sui-spinner {
+    position: relative;
+    flex: none;
+    width: 20px;
+    height: 20px;
+    color: light-dark(rgb(60 60 67), rgb(235 235 245));
+  }
+
+  .sui-spinner > i {
+    position: absolute;
+    inset: 0 auto auto calc(50% - 1.25px);
+    width: 2.5px;
+    height: 6.67px;
+    border-radius: 2px;
+    background: currentColor;
+    transform-origin: 50% 10px;
+    animation: sui-spin 0.8s steps(2) infinite;
+  }
+
+  @keyframes sui-spin {
+    0% {
+      opacity: 0.51;
+    }
+    12.5% {
+      opacity: 0.42;
+    }
+    25% {
+      opacity: 0.34;
+    }
+    37.5% {
+      opacity: 0.25;
+    }
+    50%,
+    100% {
+      opacity: 0.165;
+    }
+  }
+
+  /* lists */
+
+  .sui-list {
+    --sui-row-radius: 26px;
+    padding-inline: max(16px, calc((100% - 720px) / 2));
+    background: var(--sui-grouped);
+  }
+
+  .sui-list-content {
+    padding-block: 10px 35px;
+  }
+
+  .sui-row {
+    flex: none;
+    align-items: flex-start;
+    min-height: 52px;
+    padding: 15.86px 20px;
+    background: var(--sui-row);
+  }
+
+  .sui-row:not(.sui-row + .sui-row) {
+    border-start-start-radius: var(--sui-row-radius);
+    border-start-end-radius: var(--sui-row-radius);
+  }
+
+  .sui-row:not(:has(+ .sui-row)) {
+    border-end-start-radius: var(--sui-row-radius);
+    border-end-end-radius: var(--sui-row-radius);
+  }
+
+  .sui-row + .sui-row::before {
+    content: "";
+    position: absolute;
+    inset: 0 20px auto;
+    height: 1px;
+    background: var(--sui-row-separator);
+  }
+
+  .sui-section + :is(.sui-section, .sui-row),
+  .sui-row + .sui-section {
+    margin-top: 35px;
+  }
+
+  /* a section starts closer when it has a header, or when it follows a footer */
+  .sui-section:has(> .sui-section-header),
+  .sui-section:has(> .sui-section-footer) + .sui-section {
+    margin-top: var(--sui-section-gap, 27.5px) !important;
+  }
+
+  .sui-section:first-child {
+    margin-top: 0 !important;
+  }
+
+  /* these controls are higher than a line of text, but do not make the row higher */
+  .sui-row :is(.sui-switch, .sui-color) {
+    margin-block: -3px;
+  }
+
+  .sui-row .sui-stepper {
+    margin-block: -5px;
+  }
+
+  .sui-row .sui-menu {
+    margin-block: -2px;
+  }
+
+  /* swipe actions. --sui-swiped is how far the row has moved, in pixels. swipe.ts explains the others */
+
+  .sui-row:has(> .sui-swipe-actions) {
+    --sui-direction: -1px;
+    --sui-swiped: calc(var(--sui-swipe) + var(--sui-swipe-lag));
+    translate: calc(var(--sui-swiped) * var(--sui-direction));
+  }
+
+  .sui-row:has(> .sui-swipe-actions):dir(rtl) {
+    --sui-direction: 1px;
+  }
+
+  /* twice, to win from the corners of the first and last row */
+  .sui-row.sui-swiped.sui-swiped {
+    border-radius: 34px;
+    background: light-dark(#e5e5ea, #2c2c2e);
+  }
+
+  .sui-row {
+    transition: border-radius 0.2s, background-color 0.2s;
+  }
+
+  .sui-row::before {
+    transition: opacity 0.2s;
+  }
+
+  /* the rows around it become the ends of their own groups */
+  .sui-row:has(+ .sui-swiped) {
+    border-end-start-radius: var(--sui-row-radius);
+    border-end-end-radius: var(--sui-row-radius);
+  }
+
+  .sui-swiped + .sui-row {
+    border-start-start-radius: var(--sui-row-radius);
+    border-start-end-radius: var(--sui-row-radius);
+  }
+
+  .sui-row.sui-swiped::before,
+  .sui-row.sui-swiped + .sui-row::before {
+    opacity: 0;
+  }
+
+  /* a finger that drags does not press the button below it */
+  .sui-dragging .sui-button:is([data-style="automatic"], [data-style="plain"]):not(.sui-swipe-actions > *) {
+    background: none !important;
+    opacity: 1 !important;
+  }
+
+  /* fills exactly the space that the row leaves, with the first button at the edge of the list */
+  .sui-swipe-actions {
+    --sui-reveal: max(0, var(--sui-swiped));
+    /* what is left of the other buttons */
+    --sui-rest: calc(1 - var(--sui-swipe-full));
+    --sui-circle: min(50px, 100cqh - 8px);
+    --sui-tint: var(--sui-gray);
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 100%;
+    display: flex;
+    flex-direction: row-reverse;
+    align-items: center;
+    width: calc(var(--sui-reveal) * 1px);
+    container-type: size;
+  }
+
+  .sui-swipe-actions[data-edge="leading"] {
+    --sui-reveal: max(0, -1 * var(--sui-swiped));
+    inset-inline: auto 100%;
+    flex-direction: row;
+  }
+
+  .sui-swipe-actions > .sui-button {
+    flex: none;
+    min-width: var(--sui-circle);
+    height: var(--sui-circle);
+    padding: 0 13px;
+    border-radius: 25px;
+    background: var(--sui-button-tint);
+    color: #fff !important;
+    font-size: 0.8125rem;
+    --sui-weight: 500;
+    white-space: nowrap;
+    /* grows in the space that the row leaves, with the same gap on both sides */
+    --sui-shown: clamp(0, (var(--sui-reveal) - var(--sui-from, 0) - 10) / var(--sui-size, 50), 1);
+    scale: var(--sui-shown);
+    opacity: var(--sui-shown);
+    transform-origin: right;
+    transition: none;
+    max-width: none;
+  }
+
+  .sui-swipe-actions[data-edge="leading"] > .sui-button,
+  .sui-swipe-actions:dir(rtl) > .sui-button {
+    transform-origin: left;
+  }
+
+  .sui-swipe-actions[data-edge="leading"]:dir(rtl) > .sui-button {
+    transform-origin: right;
+  }
+
+  .sui-swipe-actions > .sui-button:first-child {
+    margin-inline-end: 10px;
+  }
+
+  .sui-swipe-actions > .sui-button:last-child {
+    margin-inline-start: 10px;
+  }
+
+  .sui-swipe-actions[data-edge="leading"] > .sui-button:first-child {
+    margin-inline: 10px 0;
+  }
+
+  .sui-swipe-actions[data-edge="leading"] > .sui-button:last-child {
+    margin-inline-end: 10px;
+  }
+
+  /* a pull past the last button makes the first one longer */
+  .sui-swipe-actions > .sui-button:first-child {
+    flex-grow: 1;
+  }
+
+  /* and the others make space for it when a full swipe is ready */
+  .sui-swipe-actions > .sui-button:not(:first-child) {
+    width: calc(var(--sui-size) * var(--sui-rest) * 1px);
+    min-width: 0;
+    margin-inline-end: calc(var(--sui-rest) * 10px);
+    padding-inline: calc(var(--sui-rest) * 13px);
+    overflow: clip;
+    opacity: min(var(--sui-shown), var(--sui-rest) * 2 - 1);
+  }
+
+  .sui-swipe-actions > .sui-button:not(:first-child) > .sui-label {
+    flex: none;
+    max-width: none;
+  }
+
+  .sui-swipe-actions[data-edge="leading"] > .sui-button:not(:first-child) {
+    margin-inline: calc(var(--sui-rest) * 10px) 0;
+  }
+
+  .sui-swipe-actions > .sui-button > .sui-label {
+    gap: 4px;
+  }
+
+  .sui-swipe-actions > .sui-button > .sui-label > .sui-symbol {
+    display: block;
+    width: auto;
+    color: inherit;
+  }
+
+  .sui-swipe-actions > .sui-button > .sui-label > .sui-symbol > svg {
+    width: 16px;
+    height: 16px;
+    stroke-width: 2.5;
+  }
+
+  .sui-swipe-actions > .sui-button > .sui-label > .sui-text {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  /* a high row has space for the title below the icon */
+  @container (height >= 76px) {
+    .sui-swipe-actions > .sui-button:has(> .sui-label) {
+      height: auto;
+      padding: 0;
+      background: none;
+    }
+
+    .sui-swipe-actions > .sui-button > .sui-label {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 3px;
+      width: 100%;
+      min-width: var(--sui-circle);
+    }
+
+    .sui-swipe-actions > .sui-button > .sui-label > .sui-symbol {
+      display: grid;
+      place-items: center;
+      height: var(--sui-circle);
+      border-radius: 25px;
+      background: var(--sui-button-tint);
+    }
+
+    .sui-swipe-actions > .sui-button > .sui-label > .sui-symbol > svg {
+      width: 21px;
+      height: 21px;
+      stroke-width: 2;
+    }
+
+    .sui-swipe-actions > .sui-button > .sui-label > .sui-text {
+      color: var(--sui-label-2);
+      font-size: 0.6875rem;
+      text-align: center;
+    }
+  }
+
+  @container (height >= 76px) {
+    .sui-swipe-actions > .sui-button:not(:first-child) > .sui-label {
+      min-width: calc(var(--sui-circle) * var(--sui-rest));
+    }
+
+    .sui-swipe-actions > .sui-button:first-child > .sui-label > .sui-text {
+      opacity: var(--sui-rest);
+    }
+  }
+
+  /* pull to refresh */
+
+  .sui-refresh {
+    position: relative;
+    height: 0;
+  }
+
+  .sui-scroll:has(> .sui-refresh) {
+    overflow-anchor: none;
+  }
+
+  .sui-refresh > div {
+    position: absolute;
+    inset: min(0px, 100% - 60px) 0 auto;
+    display: grid;
+    place-items: center;
+    height: 60px;
+    pointer-events: none;
+  }
+
+  .sui-refresh:not(.sui-refreshing) .sui-spinner > i {
+    animation: none;
+  }
+
+  .sui-section-header,
+  .sui-section-footer {
+    padding-inline: 20px;
+    color: var(--sui-label-2);
+    font-size: max(11px, 0.8125rem + var(--sui-larger-text));
+    line-height: 1.385;
+  }
+
+  .sui-section-header {
+    padding-bottom: 10px;
+    font-size: max(11px, 1.0625rem + var(--sui-larger-text));
+    --sui-weight: 500;
+    line-height: 1.294;
+  }
+
+  .sui-section-footer {
+    padding-top: 8px;
+  }
+
+  /* the whole row is the target of a button or link */
+  .sui-row:has(> .sui-button:is([data-style="automatic"], [data-style="plain"])) {
+    padding: 0;
+  }
+
+  .sui-row > .sui-button:is([data-style="automatic"], [data-style="plain"]) {
+    display: flex;
+    width: 100%;
+    min-height: 52px;
+    padding: 15px 20px;
+    align-items: flex-start;
+    border-radius: inherit;
+  }
+
+  .sui-row > .sui-button:is([data-style="automatic"], [data-style="plain"]):active:not(:disabled) {
+    background: var(--sui-fill-strong);
+    opacity: 1;
+  }
+
+  /* a finger that starts to scroll does not light up the row below it */
+  @media (pointer: coarse) {
+    .sui-row > .sui-button:is([data-style="automatic"], [data-style="plain"]):active:not(:disabled) {
+      transition: background-color 0s 0.15s;
+    }
+  }
+
+  .sui-row > .sui-button.sui-selected {
+    background: var(--sui-fill-strong) !important;
+    transition: none !important;
+  }
+
+  .sui-row > .sui-link {
+    padding-inline-end: 40px !important;
+    color: var(--sui-foreground, var(--sui-label)) !important;
+  }
+
+  .sui-row > .sui-link::after {
+    content: "";
+    position: absolute;
+    top: calc(50% - 4.5px);
+    right: 22px;
+    width: 9px;
+    height: 9px;
+    border: solid var(--sui-label-3);
+    border-width: 2px 2px 0 0;
+    rotate: 45deg;
+  }
+
+  .sui-row > .sui-button:focus-visible {
+    outline-offset: -3px;
+  }
+
+  .sui-list[data-style="plain"] {
+    --sui-row-radius: 0;
+    padding-inline: 0;
+    background: var(--sui-bg);
+
+    .sui-row,
+    .sui-row > .sui-button:is([data-style="automatic"], [data-style="plain"]) {
+      padding-inline: 16px;
+      background: none;
+    }
+
+    .sui-row:has(> .sui-button:is([data-style="automatic"], [data-style="plain"])) {
+      padding: 0;
+    }
+
+    .sui-section-header {
+      padding-block: 6px;
+      color: var(--sui-label);
+    }
+  }
+
+  /* screens */
+
+  .sui-outlet,
+  .sui-pages,
+  .sui-tab-content,
+  .sui-tab-view {
+    position: relative;
+    min-height: 0;
+  }
+
+  .sui-pages {
+    overflow: clip;
+    width: 100%;
+  }
+
+  .sui-page {
+    position: absolute !important;
+    inset: 0;
+    background: var(--sui-bg);
+  }
+
+  .sui-page-hidden:not(.sui-page-leaving) {
+    visibility: hidden;
+  }
+
+  .sui-page-dim {
+    position: absolute;
+    z-index: 1;
+    inset: 0;
+    background: rgb(0 0 0 / 0.1);
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .sui-page-front {
+    z-index: 1;
+    box-shadow: 0 0 24px rgb(0 0 0 / 0.15);
+  }
+
+  .sui-screen {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    padding-top: var(--sui-top);
+    padding-bottom: var(--sui-bottom);
+  }
+
+  .sui-screen.sui-has-bar {
+    --sui-top: var(--sui-bar-height);
+  }
+
+  .sui-screen.sui-edge-to-edge {
+    padding-block: 0;
+  }
+
+  /* the screen already keeps this content clear of the bars */
+  .sui-screen:not(.sui-edge-to-edge) > .sui-screen-body {
+    --sui-top: 0px;
+    --sui-bottom: 0px;
+  }
+
+  .sui-screen-body {
+    flex: 1 1 0;
+    min-height: 0;
+    width: 100%;
+    overflow: auto;
+    justify-content: safe center;
+  }
+
+  .sui-edge-to-edge > .sui-screen-body {
+    overflow: hidden;
+  }
+
+  .sui-bars {
+    position: absolute;
+    z-index: 2;
+    inset: 0 0 auto;
+  }
+
+  .sui-bar {
+    position: absolute;
+    z-index: 2;
+    inset: 0 0 auto;
+    display: none;
+    /* a long title gives way to the buttons */
+    grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
+    align-items: center;
+    gap: 10px;
+    height: var(--sui-bar-height);
+    padding: var(--sui-bar-inset) 16px 10px;
+    pointer-events: none;
+  }
+
+  .sui-bar.sui-has-bar {
+    display: grid;
+  }
+
+  .sui-bar.sui-page-leaving * {
+    pointer-events: none !important;
+  }
+
+  /*
+    The bar of iOS 27: an even, almost solid blur that ends in a thin line. iOS 26 had a gradient here.
+    The numbers were measured in screenshots of iOS 27.
+  */
+  .sui-bar-edge {
+    position: absolute;
+    z-index: 1;
+    inset: 0 0 auto;
+    height: var(--sui-top);
+    border-bottom: 0.5px solid transparent;
+    pointer-events: none;
+    transition: border-color 0.2s;
+    --sui-edge: var(--sui-bg);
+  }
+
+  .sui-bar-edge::before,
+  .sui-bar-edge::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    /* not on the bar edge itself, because that turns off the blur during the transition */
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+
+  .sui-bar-edge::before {
+    background: color-mix(in srgb, light-dark(#fcfcfd, var(--sui-edge)) 85%, transparent);
+    -webkit-backdrop-filter: blur(2.5px);
+    backdrop-filter: blur(2.5px);
+  }
+
+  /* the blur is stronger away from the line */
+  .sui-bar-edge::after {
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+    -webkit-mask-image: linear-gradient(to top, transparent, #000 14px);
+    mask-image: linear-gradient(to top, transparent, #000 14px);
+  }
+
+  .sui-bar-edge-grouped {
+    --sui-edge: var(--sui-grouped);
+  }
+
+  .sui-bar-edge-visible {
+    border-color: light-dark(rgb(0 0 0 / 0.06), rgb(255 255 255 / 0.1));
+  }
+
+  .sui-bar-edge-visible::before,
+  .sui-bar-edge-visible::after {
+    opacity: 1;
+  }
+
+  .sui-bar-leading,
+  .sui-bar-trailing {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .sui-bar-trailing {
+    justify-content: flex-end;
+  }
+
+  .sui-bar-group {
+    display: flex;
+    flex: none;
+    height: 44px;
+    border-radius: 22px;
+    pointer-events: auto;
+  }
+
+  .sui-bar-group .sui-button {
+    min-width: 44px;
+    height: 44px;
+    padding: 0 8px;
+    --sui-weight: 500;
+    --sui-button-tint: var(--sui-label);
+  }
+
+  .sui-bar-group .sui-button:not(:has(> :is(.sui-symbol, .sui-label))) {
+    padding: 0 16px;
+  }
+
+  .sui-bar-group .sui-button:not(:only-child) {
+    min-width: 50px;
+  }
+
+  /* a toolbar shows only the icon of a label */
+  .sui-bar-group .sui-label > .sui-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .sui-bar-prominent {
+    background: var(--sui-tint);
+    --sui-weight: 600;
+  }
+
+  .sui-bar-prominent .sui-button {
+    --sui-button-tint: #fff;
+  }
+
+  .sui-bar-prominent:has(:disabled) {
+    background: var(--sui-glass);
+  }
+
+  .sui-bar-prominent .sui-button:disabled {
+    --sui-button-tint: var(--sui-label);
+  }
+
+  .sui-bar-title {
+    min-width: 0;
+    overflow: hidden;
+    --sui-weight: 600;
+    text-align: center;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    opacity: 0;
+    transition: opacity 0.15s;
+  }
+
+  .sui-bar-title > * {
+    display: block;
+    margin: 0;
+    overflow: hidden;
+    font: inherit;
+    text-overflow: ellipsis;
+  }
+
+  .sui-inline-title > .sui-bar-title,
+  .sui-bar-collapsed > .sui-bar-title {
+    opacity: 1;
+  }
+
+  .sui-app .sui-back {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 22px;
+    color: var(--sui-label);
+    cursor: pointer;
+    pointer-events: auto;
+    touch-action: manipulation;
+  }
+
+  .sui-back > svg {
+    width: 32px;
+    height: 32px;
+    stroke-width: 2.25;
+  }
+
+  /* pills grow a little under the finger */
+  .sui-back,
+  .sui-bar-group {
+    transition: scale 0.3s var(--sui-spring);
+  }
+
+  .sui-back:active,
+  .sui-bar-group:active:not(:has(:disabled)) {
+    scale: 1.06;
+  }
+
+  .sui-bar-group .sui-button:active:not(:disabled) {
+    opacity: 1;
+  }
+
+  .sui-large-title {
+    flex: none;
+    align-self: stretch;
+    margin: 0;
+    padding: 3px 16px 8px;
+    font-size: max(11px, 2.125rem + var(--sui-larger-text));
+    --sui-weight: 700;
+    line-height: 1.206;
+    overflow-wrap: break-word;
+  }
+
+  .sui-list > .sui-large-title {
+    padding-inline: 0;
+  }
+
+  /* search */
+
+  .sui-search {
+    display: flex;
+    gap: 11px;
+  }
+
+  .sui-search-top .sui-search {
+    padding: 0 16px 10px;
+  }
+
+  .sui-search-top .sui-list > .sui-search {
+    padding-inline: 0;
+  }
+
+  .sui-search-field {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    height: 44px;
+    padding-inline: 12px;
+    border-radius: 22px;
+    color: var(--sui-label-2);
+  }
+
+  .sui-search-field:not(.sui-glass) {
+    background: var(--sui-fill);
+  }
+
+  .sui-search-field > .sui-input {
+    flex: 1;
+    align-self: stretch;
+    appearance: none;
+    color: var(--sui-label);
+  }
+
+  .sui-search-field > .sui-input::placeholder {
+    color: var(--sui-label-2);
+  }
+
+  .sui-search-field > .sui-input::-webkit-search-cancel-button {
+    display: none;
+  }
+
+  .sui-app :is(.sui-search-clear, .sui-search-cancel) {
+    display: grid;
+    flex: none;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    cursor: pointer;
+  }
+
+  .sui-app .sui-search-clear {
+    position: relative;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--sui-gray);
+    color: var(--sui-bg);
+    font-size: 0.625rem;
+    --sui-weight: 700;
+  }
+
+  .sui-search-clear svg {
+    stroke-width: 3.5;
+  }
+
+  /* a target that a finger can hit */
+  .sui-search-clear::after {
+    content: "";
+    position: absolute;
+    inset: -13px;
+  }
+
+  .sui-app .sui-search-cancel {
+    width: 44px;
+    height: 44px;
+    border-radius: 22px;
+    color: var(--sui-label);
+  }
+
+  .sui-app .sui-search:not(.sui-searching > *, .sui-searching .sui-scroll > *) > .sui-search-cancel {
+    display: none;
+  }
+
+  /* the field takes the place of the bar */
+  .sui-searching .sui-large-title {
+    display: none;
+  }
+
+  .sui-bar.sui-searching > * {
+    visibility: hidden;
+    opacity: 0;
+  }
+
+  .sui-search-top.sui-searching .sui-search {
+    position: absolute;
+    z-index: 2;
+    inset: 0 0 auto;
+    padding: var(--sui-bar-inset) 16px 10px;
+  }
+
+  /* so that the field stays while the content below it scrolls */
+  .sui-search-top.sui-searching.sui-edge-to-edge .sui-scroll:has(> .sui-search) {
+    position: static;
+  }
+
+  .sui-screen.sui-search-bottom {
+    --sui-bottom: max(83px, var(--sui-keyboard) + 64px);
+  }
+
+  .sui-screen.sui-search-bottom.sui-searching {
+    --sui-top: var(--sui-bar-inset);
+  }
+
+  .sui-search-bottom > .sui-search {
+    position: absolute;
+    z-index: 2;
+    inset: auto 28px max(28px, var(--sui-keyboard) + 8px);
+    max-width: 480px;
+    margin-inline: auto;
+    transition: inset 0.25s var(--sui-spring);
+  }
+
+  .sui-search-bottom.sui-searching > .sui-search {
+    inset-inline: 16px;
+  }
+
+  .sui-search-bottom .sui-search-field,
+  .sui-search-bottom .sui-search-cancel {
+    height: 48px;
+    border-radius: 24px;
+  }
+
+  .sui-search-bottom .sui-search-cancel {
+    width: 48px;
+  }
+
+  .sui-message {
+    padding: 24px;
+    text-align: center;
+  }
+
+  .sui-message > h1 {
+    margin: 0 0 6px;
+    font-size: max(11px, 1.375rem + var(--sui-larger-text));
+  }
+
+  .sui-message > p {
+    margin: 0;
+    color: var(--sui-label-2);
+  }
+
+  /* tabs */
+
+  .sui-tab-view {
+    --sui-bottom: 83px;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .sui-tab-content {
+    flex: 1 1 0;
+  }
+
+  .sui-tab-bar {
+    position: absolute;
+    z-index: 3;
+    inset: auto 0 21px;
+    display: flex;
+    width: min(100% - 42px, var(--sui-count) * 86px + 16px);
+    height: 62px;
+    margin-inline: auto;
+    padding: 5px 8px;
+    border-radius: 31px;
+  }
+
+  .sui-tab-selection {
+    position: absolute;
+    inset: 5px auto 5px 5px;
+    /* the pill is 6 wider than its tab */
+    width: calc((100% - 16px) / var(--sui-count) + 6px);
+    border-radius: 26px;
+    background: light-dark(rgb(0 0 0 / 0.086), rgb(255 255 255 / 0.12));
+    translate: calc((100% - 6px) * var(--sui-index, 0));
+    transition: translate 0.5s var(--sui-spring);
+  }
+
+  .sui-no-selection > .sui-tab-selection {
+    display: none;
+  }
+
+  .sui-app .sui-tab {
+    position: relative;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 26px;
+    background: none;
+    color: var(--sui-label);
+    font-size: 0.625rem;
+    --sui-weight: 500;
+    line-height: 1.2;
+    text-decoration: none;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+
+  .sui-app .sui-tab-bar:not(.sui-scrubbing) > .sui-tab[aria-current],
+  .sui-app .sui-tab.sui-scrubbed {
+    color: var(--sui-tint);
+  }
+
+  .sui-tab-bar,
+  .sui-app .sui-tab {
+    touch-action: none;
+  }
+
+  .sui-tab:focus-visible {
+    outline-offset: -4px;
+  }
+
+  .sui-tab-icon {
+    position: relative;
+  }
+
+  .sui-tab-icon > svg {
+    width: 24px;
+    height: 24px;
+  }
+
+  .sui-badge {
+    position: absolute;
+    top: -3px;
+    left: 15px;
+    min-width: 18px;
+    padding: 2px 5px;
+    border-radius: 9px;
+    background: var(--sui-red);
+    color: #fff;
+    font-size: 0.75rem;
+    line-height: 14px;
+    text-align: center;
+  }
+
+  /* sheets and alerts */
+
+  .sui-dialog {
+    position: fixed;
+    inset: var(--sui-dialog-shift) 0 auto;
+    display: flex;
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    max-height: none;
+    margin: 0;
+    /* a sheet or alert stays above the keyboard */
+    padding: 0 0 var(--sui-keyboard);
+    border: 0;
+    /* unlike hidden, this cannot be scrolled by a focus change */
+    overflow: clip;
+    background-color: light-dark(rgb(0 0 0 / 0.2), rgb(0 0 0 / 0.45));
+    color: var(--sui-label);
+    font: 400 calc(1.0625rem + var(--sui-larger-text)) / 1.294 var(--sui-font);
+    --sui-weight: 400;
+    --sui-kerning: 0px;
+    text-align: start;
+    text-transform: none;
+    pointer-events: auto;
+    --sui-foreground: initial;
+    --sui-top: 0px;
+    --sui-bottom: 0px;
+  }
+
+  .sui-dialog > .sui-panel {
+    max-height: 100%;
+    --sui-keyboard: 0px;
+  }
+
+  .sui-dialog::backdrop {
+    background: none;
+  }
+
+  .sui-closing {
+    pointer-events: none;
+  }
+
+  .sui-sheet {
+    align-items: flex-end;
+    justify-content: center;
+    padding-top: var(--sui-sheet-top);
+    /* rows are lighter than the sheet behind them */
+    --sui-bg: light-dark(#fff, #1c1c1e);
+    --sui-bg-2: light-dark(#f2f2f7, #2c2c2e);
+    --sui-grouped: light-dark(#f2f2f7, #1c1c1e);
+    --sui-row: light-dark(#fff, #2c2c2e);
+  }
+
+  .sui-sheet > .sui-panel {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: var(--sui-sheet-height);
+    border-radius: 38px 38px 0 0;
+    background: var(--sui-bg);
+    box-shadow: 0 -4px 40px rgb(0 0 0 / 0.12);
+  }
+
+  .sui-sheet > .sui-floating {
+    width: calc(100% - 16px);
+    margin-bottom: 8px;
+    border-radius: 38px;
+  }
+
+  .sui-sheet > .sui-floating::after {
+    display: none;
+  }
+
+  .sui-sheet > .sui-panel:has(.sui-list:not([data-style="plain"])) {
+    background: var(--sui-grouped);
+  }
+
+  /* covers the gap when the sheet moves past its height, and the space behind the keyboard */
+  .sui-sheet > .sui-panel::after {
+    content: "";
+    position: absolute;
+    inset: 100% 0 auto;
+    height: 100dvh;
+    background: inherit;
+  }
+
+  .sui-grabber {
+    position: absolute;
+    z-index: 4;
+    inset: 0 30% auto;
+    height: 24px;
+    cursor: grab;
+    touch-action: none;
+  }
+
+  .sui-grabber::before {
+    content: "";
+    position: absolute;
+    top: 5.5px;
+    left: calc(50% - 28.5px);
+    width: 57px;
+    height: 4px;
+    border-radius: 2px;
+    background: light-dark(rgb(0 0 0 / 0.26), rgb(255 255 255 / 0.26));
+  }
+
+  .sui-sheet-body {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow: auto;
+    border-radius: inherit;
+  }
+
+  .sui-sheet-body {
+    --sui-bar-inset: 16px;
+    --sui-bar-height: 70px;
+  }
+
+  @media (min-width: 700px) {
+    .sui-sheet {
+      align-items: center;
+    }
+
+    .sui-sheet > .sui-panel {
+      width: 540px;
+      height: min(620px, 90dvh);
+      margin: 0;
+      border-radius: 38px;
+    }
+
+    .sui-sheet > .sui-panel::after,
+    .sui-grabber {
+      display: none;
+    }
+  }
+
+  .sui-alert {
+    align-items: center;
+    justify-content: center;
+  }
+
+  .sui-alert > .sui-panel {
+    width: min(320px, calc(100% - 32px));
+    padding: 16px;
+    border-radius: 34px;
+    background: light-dark(rgb(250 250 252 / 0.8), rgb(44 44 46 / 0.75));
+    -webkit-backdrop-filter: saturate(2.2) blur(30px);
+    backdrop-filter: saturate(2.2) blur(30px);
+    box-shadow: var(--sui-glass-shadow);
+  }
+
+  .sui-confirmation {
+    padding-block: env(safe-area-inset-top) env(safe-area-inset-bottom);
+    background-color: transparent;
+  }
+
+  .sui-confirmation > .sui-panel {
+    position: absolute;
+    width: 241px;
+  }
+
+  /* these also cover the arrow, which is outside the panel */
+  .sui-app .sui-popover-outline,
+  .sui-popover-glass {
+    position: absolute;
+    inset: -14px 0;
+    width: 100%;
+    height: calc(100% + 28px);
+    overflow: visible;
+    pointer-events: none;
+  }
+
+  .sui-app .sui-popover-outline {
+    color: light-dark(#000, #fff);
+    fill: #000;
+    stroke: none;
+  }
+
+  .sui-popover-glass {
+    background: light-dark(rgb(255 255 255 / 0.85), rgb(44 44 46 / 0.75));
+    -webkit-backdrop-filter: saturate(2.2) blur(30px);
+    backdrop-filter: saturate(2.2) blur(30px);
+  }
+
+  .sui-popover-content {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    padding: 16.5px;
+    overflow: auto;
+  }
+
+  .sui-prompt-text {
+    padding: 6.5px 14px 19px;
+  }
+
+  .sui-prompt-text > h2 {
+    margin: 0;
+    font-size: max(11px, 1.0625rem + var(--sui-larger-text));
+    --sui-weight: 600;
+    line-height: 1.412;
+  }
+
+  .sui-prompt-text > p {
+    margin: 4.5px 0 0;
+    color: var(--sui-label-2);
+    font-size: max(11px, 0.9375rem + var(--sui-larger-text));
+    line-height: 1.467;
+  }
+
+  .sui-prompt-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .sui-app .sui-prompt-actions .sui-button {
+    flex: 1 1 calc(50% - 4px);
+    min-height: 48px;
+    padding: 10px 14px;
+    border-radius: 24px;
+    background: light-dark(rgb(0 0 0 / 0.12), rgb(255 255 255 / 0.145));
+    --sui-weight: 500;
+    --sui-button-tint: var(--sui-label);
+  }
+
+  .sui-app .sui-prompt-actions .sui-button[data-role="destructive"] {
+    --sui-button-tint: var(--sui-red);
+  }
+
+  .sui-app .sui-prompt-actions:has(> :nth-child(3)) .sui-button,
+  .sui-app .sui-confirmation .sui-button {
+    flex-basis: 100%;
+  }
+
+  .sui-app .sui-confirmation .sui-button[data-role="cancel"] {
+    display: none;
+  }
+
+  /* animated changes */
+
+  .sui-animated,
+  .sui-animated :where(:not(.sui-switch, .sui-bar *, .sui-tab-bar *, .sui-spinner *)) {
+    transition-property:
+      opacity, translate, scale, rotate, filter, clip-path, color, background-color, border-color, width, height,
+      min-width, min-height, max-width, max-height, padding, gap, font-size;
+    transition-duration: var(--sui-duration);
+    transition-timing-function: var(--sui-easing);
+    transition-delay: var(--sui-delay);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .sui-animated,
+    .sui-animated :where(*) {
+      transition-property: opacity, color, background-color;
+    }
+
+    .sui-switch::before,
+    .sui-segmented::before,
+    .sui-tab-selection {
+      transition: none;
+    }
+
+    .sui-button:active {
+      scale: none !important;
+    }
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    .sui-glass,
+    .sui-alert > .sui-panel,
+    .sui-popover-glass,
+    [data-material] {
+      background: var(--sui-bg-2);
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+
+    .sui-bar-edge::before {
+      background: light-dark(#fcfcfd, var(--sui-edge));
+    }
+  }
+
+  @media (prefers-contrast: more) {
+    :root {
+      --sui-red: light-dark(#e9152d, #ff6165);
+      --sui-orange: light-dark(#c55300, #ffa056);
+      --sui-yellow: light-dark(#a16a00, #fedf43);
+      --sui-green: light-dark(#008932, #4ad968);
+      --sui-mint: light-dark(#008575, #54dfcb);
+      --sui-teal: light-dark(#008198, #3bddec);
+      --sui-cyan: light-dark(#007eae, #6dd9ff);
+      --sui-blue: light-dark(#1e6ef4, #5cb8ff);
+      --sui-indigo: light-dark(#564ade, #a7aaff);
+      --sui-purple: light-dark(#b02fc2, #ea8dff);
+      --sui-pink: light-dark(#e7124d, #ff8ac4);
+      --sui-brown: light-dark(#956d51, #dba679);
+      --sui-gray: light-dark(#6c6c70, #aeaeb2);
+
+      --sui-label-2: light-dark(rgb(60 60 67 / 0.68), rgb(235 235 245 / 0.68));
+      --sui-label-3: light-dark(rgb(60 60 67 / 0.38), rgb(235 235 245 / 0.38));
+      --sui-separator: light-dark(rgb(60 60 67 / 0.37), rgb(84 84 88 / 0.68));
+      --sui-row-separator: var(--sui-separator);
+      --sui-fill: light-dark(rgb(118 118 128 / 0.2), rgb(118 118 128 / 0.32));
+      --sui-fill-medium: light-dark(rgb(120 120 128 / 0.24), rgb(120 120 128 / 0.4));
+      --sui-fill-strong: light-dark(rgb(120 120 128 / 0.28), rgb(120 120 128 / 0.44));
+      --sui-bg-2: light-dark(#ebebf0, #242426);
+      --sui-grouped: light-dark(#ebebf0, #000);
+      --sui-row: light-dark(#fff, #242426);
+    }
+  }
+}

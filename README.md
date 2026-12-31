@@ -1,0 +1,346 @@
+# StackUI
+
+A UI framework for TypeScript that works like SwiftUI. Components are classes and modifiers are chained methods. The same browser app adapts to iPhone, iPhone Duo, iPad and Mac layouts in light and dark mode.
+
+```ts
+import { Button, ButtonStyle, Color, Component, Font, State, Text, VStack } from "stackui";
+
+export default class Counter extends Component {
+  @State accessor count = 0;
+
+  get body() {
+    return VStack(
+      { spacing: 12 },
+      Text(() => `Count: ${this.count}`).font(Font.Title).foregroundStyle(Color.Blue),
+      Button("Add", () => this.count++).buttonStyle(ButtonStyle.BorderedProminent),
+    )
+      .padding()
+      .navigationTitle("Counter");
+  }
+}
+```
+
+There is one way to do each thing: a component is a class, state is a decorated property, and a value that changes is a function.
+
+## Run the demo
+
+```sh
+pnpm install
+pnpm dev
+```
+
+Other commands: `pnpm test`, `pnpm typecheck`, `pnpm build` (the package, in `dist`) and `pnpm build:demo`.
+
+## Set up an app
+
+```ts
+// vite.config.ts
+import { stackui } from "stackui/vite";
+export default { plugins: [stackui()] };
+
+// src/main.ts
+import { App } from "stackui";
+import routes from "virtual:stackui/routes";
+App(routes).mount("#app");
+```
+
+For an app without routes, pass a component: `App(new Counter()).mount("#app")`.
+
+The decorators are standard JavaScript decorators. Do not turn on `experimentalDecorators` in `tsconfig.json`.
+
+## Automatic platform adaptation
+
+Use the same `App(routes).mount("#app")` or `App(new Counter()).mount("#app")` on every device. The framework chooses the layout at mount and listens for window and input-device changes. It updates the chrome around the existing views. Your components keep their state, bindings, selected tabs and route. Scroll containers stay mounted. The browser can clamp their offsets when the content becomes shorter.
+
+| Input and viewport in CSS pixels | Automatic layout |
+| --- | --- |
+| iPad, including one reporting a Mac platform with multitouch, at least 600 px wide | iPadOS. A narrower iPad window uses phone tabs. |
+| A reported fold or two viewport segments, or a coarse pointer with a recognized Duo display or Safari viewport | iPhone Duo |
+| Primary fine pointer with hover, 520 px or wider | Desktop |
+| Touch as primary input, with a fine pointer and hover also available, 900 px or wider | Desktop |
+| Other coarse pointers with at least 600 × 500 px | iPadOS |
+| Other windows, including conventional phones in landscape | Mobile |
+
+These are framework defaults, evaluated in order. The thresholds keep a narrow mouse window usable while leaving room for touch controls on a tablet. To pin one mount for tests or previews, pass an optional second argument.
+
+```ts
+App(routes, { platform: "ipad" }).mount("#app");
+// Other values are "duo", "mobile" and "desktop".
+```
+
+Omit the option for live detection. The platform is scoped to the mounted `.sui-app`. Tint, font and color scheme modifiers and reduced motion preferences apply across layouts.
+
+### iPadOS 27
+
+`TabView` uses a floating bar of labels near the top. At 680 px and above the leading button converts the same tabs into an edge-to-edge sidebar with symbols, labels and live badges. Tap the button again to return to tabs. The app remembers your choice while mounted, including after a compact window hides the sidebar. A navigation push keeps the selected tab. Large titles share a row with toolbar actions, forms keep touch-size rows, and sheets open in the center. A connected keyboard supports Command/Control + 1–9, Command/Control + Option/Alt + S and directional focus within the bar.
+
+This follows Apple's [iPad tab bar and sidebar examples](https://developer.apple.com/design/human-interface-guidelines/tab-bars). StackUI makes the sidebar option available automatically when space permits. You can use the existing routed and selection-bound forms of `TabView`.
+
+### iPhone Duo and iOS 27.1
+
+The [Duo interface guidelines](https://developer.apple.com/design/human-interface-guidelines/designing-for-iphone-duo) place controls on the physical right on the outer display and in open landscape. Back and toolbar actions go above a vertical, scrubbable tab bar. Tab names remain accessible. Text actions and crowded trailing groups open from More actions. Open portrait uses horizontal bars. A sheet floats above the bottom edge and keeps its drag handle and detents.
+
+The detector checks [WebKit's Safari viewport ranges](https://webkit.org/blog/18486/) and full display sizes. Try touch viewports of 466 × 678, 951 × 669 and 669 × 951 in sequence to preview folding and rotation. An open, flat device can look like any other touch viewport. Detection is a heuristic when browser zoom, split windows or hidden display metrics obscure the device. A fixed `"duo"` preview still responds to orientation.
+
+When the browser reports two side-by-side viewport segments, grouped lists made up of multiple sections can put whole sections on either side. Sheets and alerts stay in a usable segment and confirmations follow their source when segment coordinates are available. Safari 27.1 exposes posture and segments behind feature flags. Without them the app uses the continuous viewport. A single navigation stack remains a single stack. Arbitrary custom content can still cross a physical fold. The browser and OS own the status bar, camera area and window controls.
+
+### Desktop and macOS 27
+
+The desktop layout follows [macOS 27 Golden Gate](https://www.apple.com/os/macos/). Its sidebar reaches the window edges, uses the app tint for icons in the active window and emphasizes the selected item with semibold text. When content scrolls under the title, a uniform translucent toolbar and a thin dividing line keep it legible. These are the [sidebar and scroll-edge conventions Apple demonstrated at WWDC26](https://developer.apple.com/videos/play/wwdc2026/289/). The grouped rows, compact switches, circular picker controls and stacked alert actions follow [Apple's 27 design resources](https://developer.apple.com/design/resources/) and [Mac alert example](https://developer.apple.com/design/human-interface-guidelines/alerts).
+
+Desktop windows narrower than 720 px start with an icon sidebar. Expand or collapse it with the sidebar button. Drag its inside edge to resize it, double-click to reset the width, or focus the divider and use Left, Right, Home and End. The split keeps your preferred width while mounted.
+
+| Existing API | Desktop behavior |
+| --- | --- |
+| `TabView`, with routes or a selection binding | Source list with icons, live badges, selection and a detail pane. Selecting the current item still returns to the root or scrolls to the top. |
+| `NavigationStack`, `NavigationLink`, `.toolbar()` | A single inline toolbar title, including for large-title pages. Routed stacks have Back and Forward. A push replaces the detail without a phone slide. |
+| `List`, `Form`, `Section` | Denser rows, compact headers, inset groups, hover and keyboard focus. Plain lists keep their plain background. |
+| Buttons, fields, toggles, pickers, steppers, sliders and progress indicators | Desktop sizing and focus rings. A stepper has vertical arrows. Return submits a single-line field and keeps it focused if it stays open. |
+| `.sheet()` | A centered, content-sized panel. The mobile drag handle and height detents apply again on mobile. |
+| `.alert()` and `.confirmationDialog()` | Centered modal prompts. A confirmation shows the supplied Cancel action or provides one. The title visibility setting still applies. |
+| Context menus | Right-click a sidebar item or navigation link, or use Shift-F10. The available commands depend on the target and browser capabilities. |
+
+| Keyboard shortcut | Action |
+| --- | --- |
+| Command/Control + 1–9 | Select a sidebar item |
+| Command/Control + `[` or `]`, or Alt + Left or Right | Go back or forward |
+| Command/Control + Option/Alt + S | Toggle the sidebar |
+| Escape or Command/Control + period | Cancel a dialog |
+| Up and Down in a sidebar or navigation list, Left and Right in a toolbar | Move focus |
+| Return | Activate a focused link or button, or submit a single-line field |
+
+Browser-reserved shortcuts can take priority, and text editing keeps its usual shortcuts.
+
+This is a browser interface. The browser owns window buttons, the menu bar, file and date dialogs, color selection and sharing. CSS approximates the glass material within the page. A site cannot sample your wallpaper or read the system glass tint slider. Select menus use the desktop material where the browser supports customizable selects. Elsewhere they open the native menu. Desktop Forward only knows StackUI history observed since mount. Following a direct URL still uses the router's existing parent fallback. Platform detection uses the capabilities the browser reports, which can differ on hybrid devices.
+
+To reproduce the browser checks, run the demo on a free port, then run `node test/desktop.mjs http://127.0.0.1:54179` with that port. The script uses Playwright Chromium and writes PNGs to `evidence/` or to a directory supplied as its second argument.
+
+## Components
+
+```ts
+class NewTodo extends Component {
+  @State accessor title = "";
+  @Environment(DismissKey) accessor dismiss!: () => void;
+
+  constructor(readonly onSave: (title: string) => void) {
+    super();
+  }
+
+  get body() {
+    return Form(
+      TextField("Title", this.$.title),
+      Button("Add", () => this.save()).disabled(() => !this.title),
+    );
+  }
+
+  private save() {
+    this.onSave(this.title);
+    this.dismiss();
+  }
+}
+```
+
+- Data comes in through the constructor.
+- `body` runs **once**. Pass a function for each value that has to follow state: `Text(() => this.title)` updates, `Text(this.title)` does not.
+- Call methods in a function, `() => this.save()`. A bare `this.save` loses its `this`.
+- Make a new instance for each place: `ForEach(() => this.todos, "id", (todo) => new TodoRow(todo))`.
+- A property cannot have the name of a modifier, such as `font` or `opacity`. TypeScript reports this.
+
+| SwiftUI | StackUI |
+| --- | --- |
+| `struct Row: View` | `class Row extends Component` |
+| `@State var name = ""` | `@State accessor name = ""` |
+| `$name` | `this.$.name` |
+| `$user.name` | `this.$.user.binding("name")` |
+| `@Binding var name: String` | `constructor(readonly name: Binding<string>)`, then `this.name.value` |
+| `Binding(get:set:)` | a getter and setter `name`, then `this.$.name` |
+| computed property | a getter |
+| `@AppStorage("key") var name = ""` | `@AppStorage("key") accessor name = ""` |
+| `@Environment(\.dismiss) var dismiss` | `@Environment(DismissKey) accessor dismiss!: () => void` |
+| `@Observable class Store` | `class Store extends Observable`, with `@State` properties |
+| `struct Card: ViewModifier` | `class Card extends ViewModifier` |
+
+Replace objects and arrays, do not change them in place: `this.todos = [...this.todos, todo]`.
+
+State with `@State` cannot be `private`, because `this.$` only knows public properties.
+
+## Conditions and lists
+
+```ts
+If(() => this.isLoggedIn, () => new Home()).else(() => new Login())
+
+ForEach(() => this.todos, "id", (todo) => Text(todo.title))
+
+// with a binding to each item, like ForEach($todos) { $todo in ... }
+ForEach.binding(this.$.todos, "id", (todo) => TextField("Title", todo.binding("title")))
+```
+
+## Swipe, refresh and search
+
+```ts
+List(
+  ForEach(() => this.matching(this.mails), "id", (mail) =>
+    Text(mail.subject)
+      .swipeActions(
+        Button(Label("Delete", Symbol.Trash), ButtonRole.Destructive, () => this.delete(mail)),
+        Button(Label("Flag", Symbol.Flag), () => this.flag(mail)).tint(Color.Orange),
+      )
+      .swipeActions({ edge: Edge.Leading }, Button(Label("Read", Symbol.Mail), () => this.read(mail))),
+  ),
+)
+  .searchable(this.$.query, { prompt: "Search mail" })
+  .refreshable(() => this.load())
+```
+
+- `.swipeActions()` goes on a row of a `List`. The first button is closest to the edge, and a swipe across the whole row runs it. Turn that off with `{ allowsFullSwipe: false }`. It also works with a mouse, and with the Tab key.
+- `.refreshable()` goes on a `List` or `ScrollView`. The spinner stays until the promise is done. Someone with only a keyboard cannot pull, so give them a button too.
+- `.searchable()` needs a `NavigationStack`. You filter the content yourself. The field floats at the bottom of the screen, or is below the title when there is a tab bar. `.onSubmit()` runs with the search key.
+
+## Sharing and photos
+
+```ts
+ShareLink("Share", new URL("https://example.com"), { subject: "Example", message: "Look at this" })
+
+// @State accessor photo: File | null = null
+PhotosPicker("Choose a photo", this.$.photo, { matching: PHPickerFilter.Images })
+If(() => this.photo, () => Image(() => this.photo!).resizable().scaledToFit())
+
+// @State accessor photos: File[] = []
+PhotosPicker("Choose photos", this.$.photos, { maxSelectionCount: 5 })
+```
+
+- `ShareLink` opens the share sheet of the device. The item is a `URL`, a text or a `File`. In a browser without a share sheet, it copies the link or text. Both need HTTPS or `localhost`, and without it the button is disabled.
+- `PhotosPicker` gives a `File`, which you can upload. On an iPhone, Safari first shows a menu with the photo library, the camera and files. Safari does not know the maximum, so photos above it are left out after you pick them.
+
+## Modifiers
+
+The order matters, as in SwiftUI: `.padding().background(Color.Red)` colors the padding, `.background(Color.Red).padding()` does not.
+
+```ts
+class Card extends ViewModifier {
+  body(content: View) {
+    return content.padding().background(Color.SecondaryBackground).cornerRadius(12);
+  }
+}
+
+Text("Hello").modifier(new Card());
+```
+
+`.element((el) => ...)` gives the DOM element, for what StackUI does not cover.
+
+## Enums
+
+Where SwiftUI writes `.leading`, StackUI writes `HorizontalAlignment.Leading`. `Color`, `Font`, `Animation` and `Transition` are structs in SwiftUI and classes here, so they chain too: `Color.Blue.opacity(0.5)`, `Font.Title.bold()`.
+
+## Routes
+
+Each file in `src/routes` is a page, with a component as its default export.
+
+| File | Path |
+| --- | --- |
+| `index.ts` | `/` |
+| `todos/index.ts` | `/todos` |
+| `todos/[id].ts` | `/todos/:id` |
+| `docs/[...path].ts` | `/docs/` and everything below |
+| `(auth)/login.ts` | `/login`, the group is not in the path |
+| `_layout.ts` | wraps all pages in its directory |
+| `_404.ts` | not found, only at the top |
+| `_anything.ts` | ignored |
+
+```ts
+// src/routes/_layout.ts
+export default class Layout extends Component {
+  constructor(readonly context: LayoutContext) {
+    super();
+  }
+
+  get body() {
+    return TabView(
+      NavigationStack(this.context.content),
+      Tab("Home", Symbol.House, "/"),
+      Tab("Settings", Symbol.Gear, "/settings"),
+    );
+  }
+}
+
+// src/routes/todos/[id].ts
+export default class TodoPage extends Component {
+  constructor(readonly context: RouteContext<"id">) {
+    super();
+  }
+
+  get body() {
+    return Text(this.context.params.id).navigationTitle("Todo");
+  }
+}
+```
+
+Go to a page with `NavigationLink("Settings", "/settings")`, `router.push(path)`, `router.replace(path)` or `router.back()`. The Vite plugin generates `src/stackui-env.d.ts`, so a path that does not exist is a type error.
+
+Pages below the current one stay alive. Going back restores their state and scroll position.
+
+Each tab of a `TabView` keeps its own pages, so it opens where you left it. A tap on the selected tab goes back to its first page, and then to the top.
+
+## Home screen
+
+The Vite plugin makes each app ready for the home screen, without settings. It adds the manifest, the icon, launch images, the `<meta>` tags and, in a build, a service worker. So `index.html` only needs a title, which is also the name of the app:
+
+```html
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Todos</title>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
+```
+
+- **Icon**: put a square PNG of 1024 by 1024 pixels, without transparency, at `src/icon.png`. Keep the drawing in the middle, because iOS rounds the corners and Android can cut a circle. iOS makes its own dark version, and a light drawing on a colored background is the safest for that.
+- **Status bar**: on iOS 27.3 and later, the app continues behind the status bar, so the blur of the navigation bar reaches the top of the screen. Older versions have bugs there, so they give the status bar the color of the page. iOS decides this when you add the app, so add it again after a change. Apple calls this mode deprecated. To turn it off, put `<meta name="apple-mobile-web-app-status-bar-style" content="default" />` in `index.html`.
+- **Launch screen**: it has the background color of a list. If the first page of the app has another color, set `stackui({ launchBackground: { light: "#ffffff", dark: "#000000" } })`.
+- **Manifest**: `stackui({ manifest: { short_name: "Todos" } })` changes or adds members.
+- **Offline**: an app on the home screen starts from a cache, so it also opens without a connection. An update downloads while the app is open, and shows the next time that it starts. In a browser tab the app always comes from the network. Data that the app loads itself, and files in `public`, are not saved.
+
+iOS reads the icon, the name and the launch images when someone adds the app. After a change to these, remove the app from the home screen and add it again. The service worker needs HTTPS.
+
+## Animation
+
+```ts
+withAnimation(Animation.Bouncy, () => (this.isExpanded = !this.isExpanded));
+
+If(() => this.isShown, () => new Banner().transition(Transition.move(Edge.Bottom)));
+```
+
+`.animation(Animation.Smooth)` animates every change inside a view. With reduced motion turned on, movement becomes a fade.
+
+On mobile, a `.confirmationDialog()` is a popover that points at its view, so put it on the button that opens it. Like in SwiftUI, it hides the title unless you pass `titleVisibility: Visibility.Visible`, and it has no cancel button. A tap outside cancels, and runs the action with `ButtonRole.Cancel` if there is one.
+
+The presets and the defaults of `Animation.spring()` have the same values as in SwiftUI. Mobile pages, sheets and alerts use the springs of iOS.
+
+On mobile, a page that you open in a `NavigationStack` gets a back button. Like on iOS 26, it shows only an arrow. When you scroll, the bar gets the even blur and thin line of iOS 27. Screen readers also read the title of the previous page.
+
+## Look
+
+The floating bars and dialogs share a few CSS variables, which you can change in your own stylesheet:
+
+```css
+:root {
+  --sui-glass: rgb(245 245 247 / 0.55);
+  --sui-glass-filter: saturate(2.2) blur(16px);
+}
+```
+
+Like an iOS app, the page does not zoom with two fingers or a double tap. The zoom of a desktop browser still works. On an iPhone or iPad, the text follows the text size in the settings of the device, except for a font with a size in points: `Font.system(20)`.
+
+On an iPhone or iPad, Safari draws `Toggle`, `Slider` and `ColorPicker` itself, with the look of the installed iOS version. `Picker`, `DatePicker` and `ColorPicker` open the menu, calendar and color picker of the device. Other mobile browsers show copies of the iOS controls.
+
+## Differences from SwiftUI
+
+- `Image.system` uses [Lucide](https://lucide.dev) icons through the `Symbol` enum, because SF Symbols is only licensed for Apple platforms.
+- Apple devices show San Francisco. Apple does not allow it elsewhere, so other systems show [Pretendard](https://github.com/orioncactus/pretendard), with the letter spacing, capital height and line height of San Francisco. The package includes the font (292 kB, SIL Open Font License), and an Apple device does not download it. Set `--sui-font` to use another font.
+- Built-in views are functions, `Text("a")`, and your own components need `new`. JavaScript cannot call a class without it.
+- Not included: grids, your own gestures, general-purpose popovers and server rendering.
