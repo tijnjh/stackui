@@ -12,6 +12,7 @@ import {
   type TextContentType,
 } from "./enums.ts";
 import { type Value, environmentKey, Cell } from "./reactive.ts";
+import type { PresentationDetent } from "./presentation.ts";
 import type { SearchModel } from "./search.ts";
 import type { View } from "./view.ts";
 
@@ -24,6 +25,8 @@ export class ScreenModel {
 }
 
 export const ScreenKey = environmentKey<ScreenModel | null>(null);
+/** What the content of a sheet tells the sheet. */
+export const SheetKey = environmentKey<{ detents: readonly PresentationDetent[] } | null>(null);
 export const InNavigationKey = environmentKey(false);
 export const InListKey = environmentKey(false);
 export const InTabsKey = environmentKey(false);

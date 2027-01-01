@@ -55,12 +55,12 @@ export default class LayoutPage extends Component {
           Text("Equal")
             .padding()
             .frame({ maxWidth: Infinity })
-            .background(Color.Teal.opacity(0.2), RoundedRectangle(10)),
+            .background(Color.Teal.opacity(0.2), { in: RoundedRectangle({ cornerRadius: 10 }) }),
           Divider(),
           Text("width")
             .padding()
             .frame({ maxWidth: Infinity })
-            .background(Color.Indigo.opacity(0.2), RoundedRectangle(10)),
+            .background(Color.Indigo.opacity(0.2), { in: RoundedRectangle({ cornerRadius: 10 }) }),
         ),
 
         // the order matters: each modifier wraps the view before it
@@ -72,14 +72,17 @@ export default class LayoutPage extends Component {
 
         ZStack(
           { alignment: Alignment.BottomLeading },
-          RoundedRectangle(16).fill(new LinearGradient([Color.Purple, Color.Pink], UnitPoint.BottomTrailing)),
+          RoundedRectangle({ cornerRadius: 16 }).fill(
+            new LinearGradient({ colors: [Color.Purple, Color.Pink], endPoint: UnitPoint.BottomTrailing }),
+          ),
           Text("ZStack").font(Font.Title2).bold().foregroundStyle(Color.White).padding(),
         )
           .frame({ height: 140 })
           .shadow({ radius: 8, y: 4 }),
 
         ScrollView(
-          { axis: Axis.Horizontal, showsIndicators: false },
+          Axis.Horizontal,
+          { showsIndicators: false },
           HStack(
             { spacing: 12 },
             [Color.Red, Color.Orange, Color.Yellow, Color.Green, Color.Mint, Color.Blue, Color.Purple].map((color) =>
@@ -93,7 +96,7 @@ export default class LayoutPage extends Component {
           .foregroundStyle(Color.White)
           .padding(Edge.Horizontal, 10)
           .padding(Edge.Vertical, 4)
-          .background(Color.Red, Capsule()),
+          .background(Color.Red, { in: Capsule() }),
       ).padding(),
     )
       .navigationTitle("Text and layout")

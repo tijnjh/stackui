@@ -72,7 +72,7 @@ import {
   Zap as ZapIcon,
 } from "lucide";
 
-/** The built-in icons, for `Image.system` and `Label`. They come from Lucide, because SF Symbols is only licensed for Apple platforms. */
+/** The built-in icons, for `Image({ systemName })` and `Label`. They come from Lucide, because SF Symbols is only licensed for Apple platforms. */
 export enum Symbol {
   House = "house",
   Gear = "gear",

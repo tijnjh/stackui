@@ -225,7 +225,7 @@ describe("state", () => {
       @State accessor user = { name: "Ann", age: 3 };
     }
     const form = new Form();
-    const input = show(TextField("Name", form.$.user.binding("name"))).querySelector("input")!;
+    const input = show(TextField("Name", { text: form.$.user.binding("name") })).querySelector("input")!;
     expect(input.value).toBe("Ann");
     type(input, "Bo");
     expect(form.user).toEqual({ name: "Bo", age: 3 });
@@ -249,7 +249,7 @@ describe("state", () => {
     const model = new Model();
     model.isOn = true;
     const root = show(
-      VStack(Toggle("a", new Model().$.isOn), Button("b", () => {}).disabled(false)).disabled(() => model.isOn),
+      VStack(Toggle("a", { isOn: new Model().$.isOn }), Button("b", () => {}).disabled(false)).disabled(() => model.isOn),
     );
     const controls = [...root.querySelectorAll<HTMLInputElement>("input, button")];
     expect(controls.map((control) => control.disabled)).toEqual([true, true]);
@@ -308,7 +308,7 @@ describe("ForEach", () => {
       Text("<"),
       ForEach(
         () => model.items,
-        "id",
+        { id: "id" },
         ({ text }) => Text(text),
       ),
       Text(">"),
@@ -330,7 +330,7 @@ describe("ForEach", () => {
     const root = show(
       ForEach(
         () => model.items,
-        "id",
+        { id: "id" },
         ({ text }) => Text(text),
       ),
     );
@@ -340,7 +340,7 @@ describe("ForEach", () => {
 
   it("gives bindings that keep the view", () => {
     const model = modelWith(new Item(1), new Item(2));
-    const root = show(ForEach.binding(model.$.items, "id", (item) => TextField("", item.binding("text"))));
+    const root = show(ForEach(model.$.items, (item) => TextField("", { text: item.binding("text") })));
     const input = root.querySelectorAll("input")[1]!;
     type(input, "new");
     expect(model.items[1]).toEqual({ id: 2, text: "new" });
@@ -350,6 +350,6 @@ describe("ForEach", () => {
   });
 
   it("rejects duplicate ids", () => {
-    expect(() => show(ForEach([new Item(1), new Item(1)], "id", () => Text("")))).toThrow("more than once");
+    expect(() => show(ForEach([new Item(1), new Item(1)], { id: "id" }, () => Text("")))).toThrow("more than once");
   });
 });

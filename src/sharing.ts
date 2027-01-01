@@ -28,7 +28,7 @@ class ShareLinkView extends View {
   }
 
   protected build(): HTMLElement {
-    const label = this.label instanceof View ? this.label : Label(this.label, Symbol.Share);
+    const label = this.label instanceof View ? this.label : Label(this.label, { systemImage: Symbol.Share });
     // TypeScript expects these everywhere, but they are missing in some browsers, and without HTTPS
     const { share, clipboard } = navigator as Partial<Navigator>;
     if (share) {
@@ -40,7 +40,7 @@ class ShareLinkView extends View {
     const el = Button(label, () => void this.copy(el))
       .disabled(() => !clipboard || resolve(this.item) instanceof File)
       .render();
-    const copied = Label("Copied", Symbol.Checkmark).render();
+    const copied = Label("Copied", { systemImage: Symbol.Checkmark }).render();
     copied.classList.add("sui-copied");
     el.append(copied);
     return el;
@@ -75,7 +75,7 @@ class ShareLinkView extends View {
 }
 
 /** Opens the share sheet with a link, a text or a file. Browsers without a share sheet copy the item. */
-export function ShareLink(label: LabelContent, item: Value<ShareItem>, options: ShareOptions = {}): View {
+export function ShareLink(label: LabelContent, { item, ...options }: { item: Value<ShareItem> } & ShareOptions): View {
   return new ShareLinkView(label, item, options);
 }
 
@@ -120,12 +120,9 @@ class PhotosPickerView extends View {
 }
 
 /** Opens the photo library. Show a picked photo with `Image(file)`. */
-export function PhotosPicker(label: LabelContent, selection: Binding<File | null>, options?: PhotosPickerOptions): View;
-export function PhotosPicker(label: LabelContent, selection: Binding<File[]>, options?: PhotosPickerOptions): View;
 export function PhotosPicker(
   label: LabelContent,
-  selection: Binding<File | null> | Binding<File[]>,
-  options: PhotosPickerOptions = {},
+  { selection, ...options }: { selection: Binding<File | null> | Binding<File[]> } & PhotosPickerOptions,
 ): View {
   return new PhotosPickerView(label, selection, options);
 }

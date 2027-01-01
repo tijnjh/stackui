@@ -9,9 +9,9 @@ export default class Layout extends Component {
   get body() {
     return TabView(
       NavigationStack(this.context.content),
-      Tab("Todos", Symbol.CheckmarkCircle, "/").badge(() => todos.open.length),
-      Tab("Components", Symbol.Grid, "/components"),
-      Tab("Settings", Symbol.Gear, "/settings"),
+      Tab("Todos", { systemImage: Symbol.CheckmarkCircle, value: "/" }).badge(() => todos.open.length),
+      Tab("Components", { systemImage: Symbol.Grid, value: "/components" }),
+      Tab("Settings", { systemImage: Symbol.Gear, value: "/settings" }),
     );
   }
 }

@@ -92,7 +92,7 @@ class SpacerView extends View {
   }
 }
 
-export function Spacer(minLength = 0): View {
+export function Spacer({ minLength = 0 }: { minLength?: number } = {}): View {
   return new SpacerView(minLength);
 }
 
@@ -134,10 +134,20 @@ class ScrollViewView extends View {
   }
 }
 
-export function ScrollView(...args: StackArguments<{ axis?: Axis; showsIndicators?: boolean }>): View {
-  const [options, children] = splitOptions<{ axis?: Axis; showsIndicators?: boolean }>(args);
-  const { axis = Axis.Vertical, showsIndicators = true } = options;
-  return new ScrollViewView(axis, showsIndicators, children);
+interface ScrollOptions {
+  showsIndicators?: boolean;
+}
+
+/** Scrolls vertically, unless it starts with another axis. */
+export function ScrollView(axis: Axis, ...args: StackArguments<ScrollOptions>): View;
+export function ScrollView(...args: StackArguments<ScrollOptions>): View;
+export function ScrollView(...args: [Axis, ...StackArguments<ScrollOptions>] | StackArguments<ScrollOptions>): View {
+  const [first, ...rest] = args;
+  const hasAxis = typeof first === "string";
+  const [{ showsIndicators = true }, children] = splitOptions<ScrollOptions>(
+    (hasAxis ? rest : args) as StackArguments<ScrollOptions>,
+  );
+  return new ScrollViewView(hasAxis ? first : Axis.Vertical, showsIndicators, children);
 }
 
 // Shapes
@@ -162,7 +172,7 @@ class ShapeView extends View implements Shape {
   }
 
   /** An outline instead of a filled shape. */
-  stroke(color: Value<Color>, lineWidth = 1): this {
+  stroke(color: Value<Color>, { lineWidth = 1 }: { lineWidth?: number } = {}): this {
     return this.with({ strokeStyle: { color, lineWidth } });
   }
 
@@ -195,7 +205,7 @@ export function Rectangle(): ShapeView {
   return new ShapeView("inset(0)");
 }
 
-export function RoundedRectangle(cornerRadius: number): ShapeView {
+export function RoundedRectangle({ cornerRadius }: { cornerRadius: number }): ShapeView {
   return new ShapeView(`inset(0 round ${px(cornerRadius)})`);
 }
 
@@ -290,38 +300,39 @@ function mountRows(container: HTMLElement, children: Child[]): void {
   });
 }
 
-class SectionView extends View {
-  readonly children: Child[];
-  readonly headerText: Value<string> | null;
-  readonly footerText: Value<string> | null = null;
+interface SectionOptions {
+  header?: Value<string>;
+  footer?: Value<string>;
+}
 
-  constructor(headerText: Value<string> | null, children: Child[]) {
+class SectionView extends View {
+  readonly options: SectionOptions;
+  readonly children: Child[];
+
+  constructor(options: SectionOptions, children: Child[]) {
     super();
-    this.headerText = headerText;
+    this.options = options;
     this.children = children;
   }
 
-  footer(text: Value<string>): this {
-    return this.with({ footerText: text });
-  }
-
   protected build(): HTMLElement {
+    const { header: headerText, footer: footerText } = this.options;
     const rows = h("div", "sui-rows");
     const el = h("div", "sui-section", { role: "group" }, rows);
     setFill(el, { x: true, y: false });
 
-    if (this.headerText !== null) {
+    if (headerText !== undefined) {
       const header = h("div", "sui-section-header");
       el.prepend(header);
-      bind(this.headerText, (text) => {
+      bind(headerText, (text) => {
         header.textContent = text;
         el.ariaLabel = text;
       });
     }
-    if (this.footerText !== null) {
+    if (footerText !== undefined) {
       const footer = h("div", "sui-section-footer");
       el.append(footer);
-      bind(this.footerText, (text) => (footer.textContent = text));
+      bind(footerText, (text) => (footer.textContent = text));
     }
 
     mountRows(rows, this.children);
@@ -329,8 +340,11 @@ class SectionView extends View {
   }
 }
 
-/** The first argument can be a header text. */
-export function Section(...args: [header: string, ...children: Child[]] | Child[]): SectionView {
+/** Starts with the text of its header, or with `{ header, footer }`. */
+export function Section(header: string, ...children: Child[]): View;
+export function Section(...args: StackArguments<SectionOptions>): View;
+export function Section(...args: [header: string, ...children: Child[]] | StackArguments<SectionOptions>): View {
   const [first, ...rest] = args;
-  return typeof first === "string" ? new SectionView(first, rest as Child[]) : new SectionView(null, args as Child[]);
+  if (typeof first === "string") return new SectionView({ header: first }, rest as Child[]);
+  return new SectionView(...splitOptions<SectionOptions>(args as StackArguments<SectionOptions>));
 }

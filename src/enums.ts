@@ -45,6 +45,11 @@ export enum TextAlignment {
   Trailing = "end",
 }
 
+export enum TextSelectability {
+  Enabled = "text",
+  Disabled = "none",
+}
+
 export enum TextCase {
   Uppercase = "uppercase",
   Lowercase = "lowercase",
@@ -135,7 +140,6 @@ export enum ListStyle {
 export enum DatePickerComponents {
   Date = "date",
   HourAndMinute = "time",
-  DateAndTime = "datetime-local",
 }
 
 /** What a `PhotosPicker` shows. */
@@ -186,11 +190,6 @@ export enum ToolbarItemPlacement {
   Principal = "principal",
   CancellationAction = "cancellation",
   ConfirmationAction = "confirmation",
-}
-
-export enum PresentationDetent {
-  Medium = "medium",
-  Large = "large",
 }
 
 export enum Visibility {

@@ -8,8 +8,8 @@ class Fields extends Component {
   get body() {
     return VStack(
       Text("Body").font(Font.Body),
-      Text("Fixed").font(Font.system(20)),
-      TextField("Name", this.$.name).onSubmit(() => this.submitted++),
+      Text("Fixed").font(Font.system({ size: 20 })),
+      TextField("Name", { text: this.$.name }).onSubmit(() => this.submitted++),
     );
   }
 }

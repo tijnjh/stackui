@@ -13,7 +13,7 @@ const triggerFraction = 0.198;
 const minimumTrigger = 73;
 
 const settling = Animation.spring({ response: 0.344, dampingFraction: 1 });
-const ending = Animation.EaseInOut.duration(0.3);
+const ending = Animation.easeInOut({ duration: 0.3 });
 const turning = Animation.spring({ response: 2.34, dampingFraction: 1 });
 
 /** Refreshes the content when a finger pulls it down. */
