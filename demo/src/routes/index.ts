@@ -43,7 +43,6 @@ export default class Todos extends Component {
           () =>
             ForEach(
               () => this.matching(todos.open),
-              "id",
               (todo) => new TodoRow(todo),
             ),
         ).else(() =>
@@ -58,23 +57,22 @@ export default class Todos extends Component {
             "Completed",
             ForEach(
               () => this.matching(todos.done),
-              "id",
               (todo) => new TodoRow(todo),
             ),
           ),
       ),
     )
       .navigationTitle("Todos")
-      .searchable(this.$.query)
+      .searchable({ text: this.$.query })
       // a real app loads its data here
       .refreshable(() => new Promise((done) => setTimeout(done, 1500)))
       .toolbar(
         Button(
-          Image.system(Symbol.Plus),
+          Image({ systemName: Symbol.Plus }),
           () => (this.isAdding = true),
         ).accessibilityLabel("Add todo"),
       )
-      .sheet(this.$.isAdding, () => new NewTodo());
+      .sheet({ isPresented: this.$.isAdding }, () => new NewTodo());
   }
 }
 
@@ -95,9 +93,9 @@ class TodoRow extends Component {
     return HStack(
       { spacing: 12 },
       Button(
-        Image.system(isDone ? Symbol.CheckmarkCircle : Symbol.Circle).font(
-          Font.Title3,
-        ),
+        Image({
+          systemName: isDone ? Symbol.CheckmarkCircle : Symbol.Circle,
+        }).font(Font.Title3),
         () => this.toggle(),
       ).accessibilityLabel(isDone ? "Mark as not done" : "Mark as done"),
 
@@ -113,22 +111,26 @@ class TodoRow extends Component {
               .foregroundStyle(priorityColors[priority]),
           ),
           Spacer(),
-          Image.system(Symbol.ChevronRight)
+          Image({ systemName: Symbol.ChevronRight })
             .font(Font.Footnote)
             .foregroundStyle(Color.Tertiary),
         ),
-        `/todos/${id}`,
+        { value: `/todos/${id}` },
       ),
     )
       .swipeActions(
-        Button(Label("Delete", Symbol.Trash), ButtonRole.Destructive, () =>
-          todos.remove(id),
+        Button(
+          Label("Delete", { systemImage: Symbol.Trash }),
+          { role: ButtonRole.Destructive },
+          () => todos.remove(id),
         ),
       )
       .swipeActions(
         { edge: Edge.Leading },
         Button(
-          Label(isDone ? "Not done" : "Done", Symbol.Checkmark),
+          Label(isDone ? "Not done" : "Done", {
+            systemImage: Symbol.Checkmark,
+          }),
           () => this.toggle(),
         ).tint(Color.Green),
       );

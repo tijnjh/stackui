@@ -4,9 +4,9 @@ export default class ComponentsPage extends Component {
   get body() {
     return List(
       Section(
-        NavigationLink(Label("Text and layout", Symbol.List), "/components/layout"),
-        NavigationLink(Label("Controls", Symbol.Filter), "/components/controls"),
-        NavigationLink(Label("Animation", Symbol.Sparkles), "/components/animation"),
+        NavigationLink(Label("Text and layout", { systemImage: Symbol.List }), { value: "/components/layout" }),
+        NavigationLink(Label("Controls", { systemImage: Symbol.Filter }), { value: "/components/controls" }),
+        NavigationLink(Label("Animation", { systemImage: Symbol.Sparkles }), { value: "/components/animation" }),
       ),
     ).navigationTitle("Components");
   }

@@ -79,9 +79,14 @@ export function applyButtonStyle(el: HTMLElement): void {
 }
 
 export function Button(label: LabelContent, action: () => void): View;
-export function Button(label: LabelContent, role: ButtonRole, action?: () => void): View;
-export function Button(label: LabelContent, second: ButtonRole | (() => void), action: () => void = () => {}): View {
-  return typeof second === "function" ? new ButtonView(label, null, second) : new ButtonView(label, second, action);
+export function Button(label: LabelContent, options: { role?: ButtonRole }, action?: () => void): View;
+export function Button(
+  label: LabelContent,
+  second: { role?: ButtonRole } | (() => void),
+  action: () => void = () => {},
+): View {
+  if (typeof second === "function") return new ButtonView(label, null, second);
+  return new ButtonView(label, second.role ?? null, action);
 }
 
 class ExternalLinkView extends View {
@@ -104,8 +109,8 @@ class ExternalLinkView extends View {
 }
 
 /** A link to another website. Use `NavigationLink` for pages of the app. */
-export function Link(label: LabelContent, url: string): View {
-  return new ExternalLinkView(label, url);
+export function Link(label: LabelContent, { destination }: { destination: string }): View {
+  return new ExternalLinkView(label, destination);
 }
 
 class ToggleView extends View {
@@ -128,7 +133,7 @@ class ToggleView extends View {
   }
 }
 
-export function Toggle(label: LabelContent, isOn: Binding<boolean>): View {
+export function Toggle(label: LabelContent, { isOn }: { isOn: Binding<boolean> }): View {
   return new ToggleView(label, isOn);
 }
 
@@ -164,7 +169,7 @@ class SliderView extends View {
 }
 
 /** The range is 0 to 1 by default. Give it a name with `.accessibilityLabel()`. */
-export function Slider(value: Binding<number>, options: RangeOptions = {}): View {
+export function Slider({ value, ...options }: { value: Binding<number> } & RangeOptions): View {
   return new SliderView(value, options);
 }
 
@@ -243,7 +248,7 @@ class StepperView extends View {
   }
 }
 
-export function Stepper(label: LabelContent, value: Binding<number>, options: RangeOptions = {}): View {
+export function Stepper(label: LabelContent, { value, ...options }: { value: Binding<number> } & RangeOptions): View {
   return new StepperView(label, value, options);
 }
 
@@ -308,16 +313,20 @@ class PickerView<T> extends View {
 }
 
 /** Give each option a value: `Text("Light").tag(Theme.Light)`. */
-export function Picker<T>(label: string, selection: Binding<T>, ...options: (TextView | TextView[])[]): View {
+export function Picker<T>(
+  label: string,
+  { selection }: { selection: Binding<T> },
+  ...options: (TextView | TextView[])[]
+): View {
   return new PickerView(label, selection, options.flat());
 }
 
 class DatePickerView extends View {
   readonly label: LabelContent;
   readonly selection: Binding<Date>;
-  readonly components: DatePickerComponents;
+  readonly components: readonly DatePickerComponents[];
 
-  constructor(label: LabelContent, selection: Binding<Date>, components: DatePickerComponents) {
+  constructor(label: LabelContent, selection: Binding<Date>, components: readonly DatePickerComponents[]) {
     super();
     this.label = label;
     this.selection = selection;
@@ -325,24 +334,20 @@ class DatePickerView extends View {
   }
 
   protected build(): HTMLElement {
-    const { components } = this;
-    const input = h("input", "sui-date", { type: components });
+    const hasDate = this.components.includes(DatePickerComponents.Date);
+    const hasTime = this.components.includes(DatePickerComponents.HourAndMinute);
+    const type = hasDate && hasTime ? "datetime-local" : hasTime ? "time" : "date";
+    const input = h("input", "sui-date", { type });
     effect(() => {
       const { value } = this.selection;
       // the inputs use local time without a time zone
       const local = new Date(value.getTime() - value.getTimezoneOffset() * 60_000).toISOString();
-      input.value =
-        components === DatePickerComponents.Date
-          ? local.slice(0, 10)
-          : components === DatePickerComponents.HourAndMinute
-            ? local.slice(11, 16)
-            : local.slice(0, 16);
+      input.value = local.slice(type === "time" ? 11 : 0, type === "date" ? 10 : 16);
     });
     input.addEventListener("change", () => {
       if (!input.value) return;
       const next = new Date(untracked(() => this.selection.value));
-      const [date, time] =
-        components === DatePickerComponents.HourAndMinute ? [undefined, input.value] : input.value.split("T");
+      const [date, time] = type === "time" ? [undefined, input.value] : input.value.split("T");
       if (date) {
         const [year, month, day] = date.split("-").map(Number);
         next.setFullYear(year!, month! - 1, day);
@@ -358,12 +363,17 @@ class DatePickerView extends View {
   }
 }
 
+interface DatePickerOptions {
+  selection: Binding<Date>;
+  /** Both the date and the time by default. */
+  displayedComponents?: DatePickerComponents | readonly DatePickerComponents[];
+}
+
 export function DatePicker(
   label: LabelContent,
-  selection: Binding<Date>,
-  components = DatePickerComponents.Date,
+  { selection, displayedComponents = [DatePickerComponents.HourAndMinute, DatePickerComponents.Date] }: DatePickerOptions,
 ): View {
-  return new DatePickerView(label, selection, components);
+  return new DatePickerView(label, selection, [displayedComponents].flat());
 }
 
 /** A color input only takes `#rrggbb`. */
@@ -398,7 +408,7 @@ class ColorPickerView extends View {
 }
 
 /** Opens the color picker of the device. The color has no opacity. */
-export function ColorPicker(label: LabelContent, selection: Binding<Color>): View {
+export function ColorPicker(label: LabelContent, { selection }: { selection: Binding<Color> }): View {
   return new ColorPickerView(label, selection);
 }
 
@@ -466,15 +476,15 @@ class TextInputView extends View {
 }
 
 /** A vertical axis lets the field grow with its text. */
-export function TextField(placeholder: string, text: Binding<string>, options: { axis?: Axis } = {}): View {
-  return new TextInputView(placeholder, text, "line", options.axis);
+export function TextField(placeholder: string, { text, axis }: { text: Binding<string>; axis?: Axis }): View {
+  return new TextInputView(placeholder, text, "line", axis);
 }
 
-export function SecureField(placeholder: string, text: Binding<string>): View {
+export function SecureField(placeholder: string, { text }: { text: Binding<string> }): View {
   return new TextInputView(placeholder, text, "secure");
 }
 
-export function TextEditor(text: Binding<string>): View {
+export function TextEditor({ text }: { text: Binding<string> }): View {
   return new TextInputView("", text, "editor");
 }
 
@@ -514,6 +524,6 @@ class ProgressViewView extends View {
 }
 
 /** A spinner, or a bar when there is a value. */
-export function ProgressView(value: Value<number> | null = null, total = 1): View {
+export function ProgressView({ value = null, total = 1 }: { value?: Value<number> | null; total?: number } = {}): View {
   return new ProgressViewView(value, total);
 }

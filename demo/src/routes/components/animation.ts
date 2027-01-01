@@ -1,4 +1,5 @@
 import {
+  Angle,
   Animation,
   Button,
   ButtonStyle,
@@ -24,10 +25,10 @@ export default class AnimationPage extends Component {
   get body() {
     return VStack(
       { spacing: 24 },
-      RoundedRectangle(24)
+      RoundedRectangle({ cornerRadius: 24 })
         .fill(() => (this.isExpanded ? Color.Pink : Color.Indigo))
         .frame(() => (this.isExpanded ? { width: 220, height: 220 } : { width: 120, height: 120 }))
-        .rotationEffect(() => (this.isExpanded ? 45 : 0))
+        .rotationEffect(() => Angle.degrees(this.isExpanded ? 45 : 0))
         .frame({ height: 320 }),
 
       Button("Change with a spring", () =>
@@ -46,8 +47,8 @@ export default class AnimationPage extends Component {
           Text("Moved in from the bottom")
             .font(Font.Headline)
             .padding()
-            .background(Color.SecondaryBackground, RoundedRectangle(14))
-            .transition(Transition.move(Edge.Bottom).combined(Transition.Opacity)),
+            .background(Color.SecondaryBackground, { in: RoundedRectangle({ cornerRadius: 14 }) })
+            .transition(Transition.move({ edge: Edge.Bottom }).combined({ with: Transition.Opacity })),
       ),
     )
       .padding()

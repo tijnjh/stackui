@@ -11,6 +11,7 @@ export interface SearchModel {
 }
 
 export interface SearchOptions {
+  text: Binding<string>;
   prompt?: string;
 }
 

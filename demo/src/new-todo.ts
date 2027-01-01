@@ -30,7 +30,7 @@ export class NewTodo extends Component {
     return NavigationStack(
       Form(
         Section(
-          TextField("Title", this.$.title)
+          TextField("Title", { text: this.$.title })
             .focused(this.$.isFocused)
             .submitLabel(SubmitLabel.Done)
             .onSubmit(() => this.save()),
@@ -39,7 +39,7 @@ export class NewTodo extends Component {
           "Priority",
           Picker(
             "Priority",
-            this.$.priority,
+            { selection: this.$.priority },
             Object.values(Priority).map((value) => Text(value).tag(value)),
           ).pickerStyle(PickerStyle.Segmented),
         ),
@@ -48,11 +48,11 @@ export class NewTodo extends Component {
         .navigationBarTitleDisplayMode(TitleDisplayMode.Inline)
         .toolbar(
           ToolbarItem(
-            ToolbarItemPlacement.CancellationAction,
-            Button("Cancel", ButtonRole.Cancel, () => this.dismiss()),
+            { placement: ToolbarItemPlacement.CancellationAction },
+            Button("Cancel", { role: ButtonRole.Cancel }, () => this.dismiss()),
           ),
           ToolbarItem(
-            ToolbarItemPlacement.ConfirmationAction,
+            { placement: ToolbarItemPlacement.ConfirmationAction },
             Button("Add", () => this.save())
               .bold()
               .disabled(() => !this.title.trim()),

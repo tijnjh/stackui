@@ -5,7 +5,7 @@ class Colors extends Component {
   @State accessor color = Color.hex("#ff8000");
 
   get body() {
-    return ColorPicker("Color", this.$.color);
+    return ColorPicker("Color", { selection: this.$.color });
   }
 }
 
@@ -23,7 +23,7 @@ class Counter extends Component {
   @State accessor count = 0;
 
   get body() {
-    return Stepper("Count", this.$.count, { in: [0, 3] });
+    return Stepper("Count", { value: this.$.count, in: [0, 3] });
   }
 }
 

@@ -5,7 +5,7 @@ class Photos extends Component {
   @State accessor photos: File[] = [];
 
   get body() {
-    return PhotosPicker("Choose photos", this.$.photos, { maxSelectionCount: 2 });
+    return PhotosPicker("Choose photos", { selection: this.$.photos, maxSelectionCount: 2 });
   }
 }
 

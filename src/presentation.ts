@@ -1,6 +1,6 @@
 import { Animation, PromptSpring, SheetSpring, play, prefersReducedMotion } from "./animation.ts";
 import { h, uniqueId } from "./dom.ts";
-import { ButtonStyle, PresentationDetent, Visibility } from "./enums.ts";
+import { ButtonStyle, Visibility } from "./enums.ts";
 import {
   ActionRunnerKey,
   ButtonStyleKey,
@@ -10,16 +10,39 @@ import {
   InTabsKey,
   RefreshKey,
   ScreenKey,
+  SheetKey,
 } from "./keys.ts";
 import { PlatformKey, isDesktop } from "./platform.ts";
 import { anchorPopover, enterPopover, leavePopover } from "./popover.ts";
 import { type Binding, Scope, type Value, bind, effect, environment, untracked } from "./reactive.ts";
 import { type View, mountChildren } from "./view.ts";
 
+export interface SheetOptions {
+  isPresented: Binding<boolean>;
+  onDismiss?: () => void;
+}
+
+/** A height where a sheet can rest. Equivalent to SwiftUI's `PresentationDetent`. */
+export class PresentationDetent {
+  // a medium sheet covers 53% of the screen, with the gap of 8 below it
+  static readonly Medium = new PresentationDetent((screen) => screen * 0.53 - 8);
+  static readonly Large = new PresentationDetent((_, large) => large);
+
+  /** Gets the heights of the screen and of a large sheet. */
+  readonly resolve: (screen: number, large: number) => number;
+
+  private constructor(resolve: (screen: number, large: number) => number) {
+    this.resolve = resolve;
+  }
+
+  static height(height: number): PresentationDetent {
+    return new PresentationDetent((_, large) => Math.min(height, large));
+  }
+}
+
 export interface AlertOptions {
+  isPresented: Binding<boolean>;
   message?: Value<string>;
-  /** An alert without actions gets an OK button. */
-  actions?: () => View[];
 }
 
 export interface ConfirmationDialogOptions extends AlertOptions {
@@ -100,6 +123,7 @@ function present(host: HTMLElement, isPresented: Binding<boolean>, presentation:
     scope.provide(InNavigationKey, false);
     scope.provide(InTabsKey, false);
     scope.provide(ScreenKey, null);
+    scope.provide(SheetKey, null);
     scope.provide(RefreshKey, null);
     scope.provide(ActionRunnerKey, ActionRunnerKey.defaultValue);
 
@@ -170,43 +194,41 @@ const below = { translate: "0 calc(100% + 24px)" };
 
 export function presentSheet(
   host: HTMLElement,
-  isPresented: Binding<boolean>,
+  { isPresented, onDismiss }: SheetOptions,
   content: () => View,
-  options: { detents?: (PresentationDetent | number)[]; onDismiss?: () => void },
 ): void {
-  const detents = options.detents ?? [PresentationDetent.Large];
-
   present(host, isPresented, {
     className: "sui-sheet",
     closesOnBackdrop: true,
     ...springs(SheetSpring, below, below),
-    onDismiss: options.onDismiss,
+    onDismiss,
     fill(panel, dismiss) {
       const body = h("div", "sui-sheet-body sui-box");
       const grabber = h("div", "sui-grabber");
+      panel.append(grabber, body);
+      const sheet: { detents: readonly PresentationDetent[] } = { detents: [PresentationDetent.Large] };
+      Scope.current!.provide(SheetKey, sheet);
+      mountChildren(body, [content]);
+
+      const { detents } = sheet;
       // like in SwiftUI, only a sheet with another height to go to shows its handle
       if (detents.length === 1 && detents[0] === PresentationDetent.Large) grabber.classList.add("sui-grabber-plain");
-      panel.append(grabber, body);
-      mountChildren(body, [content]);
       makeDraggable(panel, grabber, detents, dismiss);
     },
   });
 }
 
-function detentHeight(detent: PresentationDetent | number, panel: HTMLElement): number {
+function detentHeight(detent: PresentationDetent, panel: HTMLElement): number {
   // not the height of the window, because a keyboard can change that
   const screen = panel.parentElement!;
   const large = screen.offsetHeight - parseFloat(getComputedStyle(screen).paddingTop);
-  if (detent === PresentationDetent.Large) return large;
-  // a medium sheet covers 53% of the screen, with the gap of 8 below it
-  if (detent === PresentationDetent.Medium) return screen.offsetHeight * 0.53 - 8;
-  return Math.min(detent, large);
+  return detent.resolve(screen.offsetHeight, large);
 }
 
 function makeDraggable(
   panel: HTMLElement,
   grabber: HTMLElement,
-  detents: (PresentationDetent | number)[],
+  detents: readonly PresentationDetent[],
   dismiss: (velocity: number) => void,
 ): void {
   const setHeight = (height: number) => {
@@ -341,25 +363,26 @@ function isScrolled(target: Element, panel: HTMLElement): boolean {
 export function presentAlert(
   host: HTMLElement,
   title: Value<string>,
-  isPresented: Binding<boolean>,
   options: AlertOptions,
+  actions: (() => View[]) | undefined,
 ): void {
-  present(host, isPresented, {
+  present(host, options.isPresented, {
     className: "sui-alert",
     closesOnBackdrop: false,
     // an alert shrinks into place, and only fades when it closes
     ...springs(PromptSpring, { scale: 1.3, opacity: 0 }, { opacity: 0 }),
-    fill: (panel, dismiss) => fillPrompt(panel, dismiss, title, { ...options, titleVisibility: Visibility.Visible }),
+    fill: (panel, dismiss) =>
+      fillPrompt(panel, dismiss, title, { ...options, titleVisibility: Visibility.Visible }, actions),
   });
 }
 
 export function presentConfirmationDialog(
   host: HTMLElement,
   title: Value<string>,
-  isPresented: Binding<boolean>,
   options: ConfirmationDialogOptions,
+  actions: (() => View[]) | undefined,
 ): void {
-  present(host, isPresented, {
+  present(host, options.isPresented, {
     className: "sui-confirmation",
     closesOnBackdrop: true,
     enter: enterPopover,
@@ -367,7 +390,7 @@ export function presentConfirmationDialog(
     fill(panel, dismiss) {
       // a button in a list fills its row, but the popover points at its label
       const label = host.matches(".sui-row > .sui-button") ? host.querySelector<HTMLElement>(":scope > .sui-text, :scope > .sui-label") : null;
-      return fillPrompt(anchorPopover(panel, label ?? host), dismiss, title, options);
+      return fillPrompt(anchorPopover(panel, label ?? host), dismiss, title, options, actions);
     },
   });
 }
@@ -377,6 +400,7 @@ function fillPrompt(
   dismiss: () => void,
   title: Value<string>,
   options: ConfirmationDialogOptions,
+  makeActions: (() => View[]) | undefined,
 ): () => void {
   const isTitleVisible = options.titleVisibility === Visibility.Visible;
   const heading = h("h2", "", { id: uniqueId(), hidden: !isTitleVisible });
@@ -394,7 +418,7 @@ function fillPrompt(
     if ((event.target as Element).closest("button")) dismiss();
   });
   Scope.current!.provide(ButtonStyleKey, ButtonStyle.Automatic);
-  const views = options.actions?.() ?? [];
+  const views = makeActions?.() ?? [];
   mountChildren(actions, views);
 
   if (views.length === 0) actions.append(h("button", "sui-button", { type: "button" }, "OK"));

@@ -24,11 +24,11 @@ class Fruits extends Component {
     return List(
       ForEach(
         () => this.names.filter((name) => name.toLowerCase().includes(this.query.toLowerCase())),
-        (name) => name,
+        { id: (name) => name },
         (name) =>
           Text(name)
             .swipeActions(
-              Button("Delete", ButtonRole.Destructive, () => (this.names = this.names.filter((other) => other !== name))),
+              Button("Delete", { role: ButtonRole.Destructive }, () => (this.names = this.names.filter((other) => other !== name))),
               Button("Copy", () => {}),
             )
             .swipeActions({ edge: Edge.Leading }, Button("Pin", () => {}))
@@ -37,7 +37,7 @@ class Fruits extends Component {
       ),
     )
       .navigationTitle("Fruits")
-      .searchable(this.$.query, { prompt: "Search fruits" })
+      .searchable({ text: this.$.query, prompt: "Search fruits" })
       .refreshable(async () => {})
       .onSubmit(() => this.submitted++);
   }
@@ -90,7 +90,7 @@ it("puts the search field at the bottom, or below the title when there is a tab 
   unmount = App(NavigationStack(new Fruits())).mount(document.body);
   expect(all(".sui-screen.sui-search-bottom > .sui-search")).toHaveLength(1);
   unmount();
-  unmount = App(TabView(Tab("Fruits", Symbol.List, () => NavigationStack(new Fruits())))).mount(document.body);
+  unmount = App(TabView(Tab("Fruits", { systemImage: Symbol.List }, () => NavigationStack(new Fruits())))).mount(document.body);
   expect(all(".sui-scroll > .sui-large-title + .sui-search")).toHaveLength(1);
 });
 

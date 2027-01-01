@@ -35,26 +35,43 @@ export class Color {
 
   readonly css: string;
 
-  /** Any CSS color. */
-  constructor(css: string) {
-    this.css = css;
-  }
-
-  /** Channels from 0 to 255. */
-  static rgb(red: number, green: number, blue: number): Color {
-    return new Color(`rgb(${red} ${green} ${blue})`);
+  /** Any CSS color, or channels from 0 to 1. */
+  constructor(color: string | { red: number; green: number; blue: number; opacity?: number }) {
+    if (typeof color === "string") {
+      this.css = color;
+    } else {
+      const { red, green, blue, opacity = 1 } = color;
+      this.css = `rgb(${red * 100}% ${green * 100}% ${blue * 100}% / ${opacity})`;
+    }
   }
 
   static hex(hex: string): Color {
     return new Color(hex.startsWith("#") ? hex : `#${hex}`);
   }
 
-  static adaptive(light: Color, dark: Color): Color {
+  static adaptive({ light, dark }: { light: Color; dark: Color }): Color {
     return new Color(`light-dark(${light.css}, ${dark.css})`);
   }
 
   opacity(opacity: number): Color {
     return new Color(`color-mix(in srgb, ${this.css} ${opacity * 100}%, transparent)`);
+  }
+}
+
+/** Equivalent to SwiftUI's `Angle`. */
+export class Angle {
+  readonly degrees: number;
+
+  constructor({ degrees }: { degrees: number }) {
+    this.degrees = degrees;
+  }
+
+  static degrees(degrees: number): Angle {
+    return new Angle({ degrees });
+  }
+
+  static radians(radians: number): Angle {
+    return new Angle({ degrees: (radians * 180) / Math.PI });
   }
 }
 
@@ -76,7 +93,7 @@ export class LinearGradient {
   readonly corner: UnitPoint | null;
 
   /** The gradient starts opposite `endPoint`. */
-  constructor(colors: Color[], endPoint = UnitPoint.Bottom) {
+  constructor({ colors, endPoint = UnitPoint.Bottom }: { colors: Color[]; endPoint?: UnitPoint }) {
     this.corner = endPoint.includes(" ") ? endPoint : null;
     // "to bottom right" in CSS gives the other two corners the same color, which SwiftUI does not do
     const direction = this.corner ? `var(--sui-diagonal, to ${endPoint})` : `to ${endPoint}`;
@@ -168,12 +185,12 @@ export class Font {
     return new this({ size, lineHeight, weight, boldWeight, family: families[FontDesign.Default], italic: false, isFixed: false, style });
   }
 
-  static system(size: number, options: { weight?: FontWeight; design?: FontDesign } = {}): Font {
-    const font = Font.#style(size, size * systemLineHeight, options.weight, FontWeight.Bold).#with({ isFixed: true });
-    return options.design ? font.design(options.design) : font;
+  static system({ size, weight, design }: { size: number; weight?: FontWeight; design?: FontDesign }): Font {
+    const font = Font.#style(size, size * systemLineHeight, weight, FontWeight.Bold).#with({ isFixed: true });
+    return design ? font.design(design) : font;
   }
 
-  static custom(name: string, size: number): Font {
+  static custom(name: string, { size }: { size: number }): Font {
     return Font.#style(size, size * systemLineHeight).#with({ boldWeight: FontWeight.Bold, family: `"${name}", var(--sui-font)` });
   }
 

@@ -53,8 +53,8 @@ describe("platform", () => {
   it("converts a local iPad tab bar to a sidebar without rebuilding the field or losing selection", () => {
     resize(800);
     const selection = new Cell(1);
-    const root = mount(TabView(selection, Tab("A", Symbol.House, () => Text("A")),
-      Tab("B", Symbol.Gear, () => NavigationStack(Form(TextField("Editor", new Cell("Draft"))).navigationTitle("Edit")))), "ipad");
+    const root = mount(TabView({ selection }, Tab("A", { systemImage: Symbol.House, value: 0 }, () => Text("A")),
+      Tab("B", { systemImage: Symbol.Gear, value: 1 }, () => NavigationStack(Form(TextField("Editor", { text: new Cell("Draft") })).navigationTitle("Edit")))), "ipad");
     const input = root.querySelector("input");
     const nav = root.querySelector("nav")!;
     const toggle = nav.querySelector("button")!;
@@ -78,7 +78,7 @@ describe("platform", () => {
       return match;
     });
     resize(1100);
-    const root = mount(TabView(Tab("A", Symbol.House, () => Text("A"))));
+    const root = mount(TabView(Tab("A", { systemImage: Symbol.House }, () => Text("A"))));
     const tab = root.querySelector(".sui-tab");
     const folded = [...queries].find(([query]) => query.includes("device-posture"))![1];
     expect(root.dataset.platform).toBe("ipad");
@@ -155,13 +155,13 @@ describe("platform", () => {
       builds = 0;
       get body() {
         this.builds++;
-        return NavigationStack(Form(TextField("Name", this.$.name)).navigationTitle("Edit").toolbar(Button("Save", () => {})));
+        return NavigationStack(Form(TextField("Name", { text: this.$.name })).navigationTitle("Edit").toolbar(Button("Save", () => {})));
       }
     }
     const editor = new Editor();
     const selection = new Cell(1);
     resize(1024);
-    const root = mount(TabView(selection, Tab("A", Symbol.House, () => Text("A")), Tab("B", Symbol.Gear, () => editor)));
+    const root = mount(TabView({ selection }, Tab("A", { systemImage: Symbol.House, value: 0 }, () => Text("A")), Tab("B", { systemImage: Symbol.Gear, value: 1 }, () => editor)));
     const input = root.querySelector("input")!;
     const button = root.querySelector(".sui-bar button");
     editor.name = "Draft";
@@ -184,7 +184,7 @@ describe("platform", () => {
 describe("desktop keyboard", () => {
   it("keeps editing on Return and runs onSubmit once", () => {
     const submit = vi.fn();
-    const input = mount(TextField("Name", new Cell("")).onSubmit(submit), "desktop").querySelector("input")!;
+    const input = mount(TextField("Name", { text: new Cell("") }).onSubmit(submit), "desktop").querySelector("input")!;
     input.focus();
     press(input, "Enter");
     expect(submit).toHaveBeenCalledTimes(1);
@@ -194,7 +194,7 @@ describe("desktop keyboard", () => {
   it("steps from either arrow and respects the range and disabled state", () => {
     const value = new Cell(2);
     const disabled = new Cell(false);
-    const root = mount(Stepper("Value", value, { in: [1, 3] }).disabled(() => disabled.value), "desktop");
+    const root = mount(Stepper("Value", { value, in: [1, 3] }).disabled(() => disabled.value), "desktop");
     const first = root.querySelector("button")!;
     press(first, "ArrowUp");
     press(first, "ArrowUp");
@@ -208,8 +208,8 @@ describe("desktop keyboard", () => {
 
   it("moves focus, switches tabs, resizes the separator and leaves editing shortcuts alone", () => {
     const selection = new Cell(0);
-    const root = mount(TabView(selection, Tab("First", Symbol.House, () => TextField("Edit", new Cell(""))),
-      Tab("Second", Symbol.Gear, () => Text("Settings"))), "desktop");
+    const root = mount(TabView({ selection }, Tab("First", { systemImage: Symbol.House, value: 0 }, () => TextField("Edit", { text: new Cell("") })),
+      Tab("Second", { systemImage: Symbol.Gear, value: 1 }, () => Text("Settings"))), "desktop");
     const tabs = root.querySelectorAll("nav button");
     press(tabs[0]!, "ArrowDown");
     expect(document.activeElement).toBe(tabs[1]);
@@ -243,9 +243,10 @@ describe("desktop keyboard", () => {
     const cancel = vi.fn();
     const remove = vi.fn();
     const shown = new Cell(true);
-    const root = mount(Text("Origin").confirmationDialog("Delete?", shown, {
-      actions: () => [Button("Delete", ButtonRole.Destructive, remove), Button("Cancel", ButtonRole.Cancel, cancel)],
-    }), "desktop");
+    const root = mount(Text("Origin").confirmationDialog("Delete?", { isPresented: shown }, () => [
+      Button("Delete", { role: ButtonRole.Destructive }, remove),
+      Button("Cancel", { role: ButtonRole.Cancel }, cancel),
+    ]), "desktop");
     await Promise.resolve();
     const dialog = root.querySelector("dialog")!;
     expect(dialog.getAttribute("role")).toBe("alertdialog");

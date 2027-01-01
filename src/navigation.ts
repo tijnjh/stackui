@@ -4,7 +4,7 @@ import { PlatformKey } from "./platform.ts";
 import { h } from "./dom.ts";
 import { TitleDisplayMode, ToolbarItemPlacement } from "./enums.ts";
 import { DismissKey, InNavigationKey, InListKey, InTabsKey, ScreenKey, ScreenModel } from "./keys.ts";
-import { type Binding, Scope, type Value, bind, Cell, effect, environment, untracked } from "./reactive.ts";
+import { type Binding, Scope, type Value, bind, Cell, ComputedBinding, effect, environment, untracked } from "./reactive.ts";
 import { OutletView, type RoutePath, type StackPage, router } from "./router.ts";
 import { makeScrubbable } from "./scrub.ts";
 import { renderSearch } from "./search.ts";
@@ -259,7 +259,7 @@ class ToolbarItemView extends View {
   }
 }
 
-export function ToolbarItem(placement: ToolbarItemPlacement, content: View): View {
+export function ToolbarItem({ placement }: { placement: ToolbarItemPlacement }, content: View): View {
   return new ToolbarItemView(placement, content);
 }
 
@@ -310,40 +310,52 @@ class NavigationLinkView extends View {
   }
 }
 
-/** A link to a page of the app. */
-export function NavigationLink(label: LabelContent, path: RoutePath): View {
-  return new NavigationLinkView(label, path);
+/** A link to a page of the app. The value is its path. */
+export function NavigationLink(label: LabelContent, { value }: { value: RoutePath }): View {
+  return new NavigationLinkView(label, value);
 }
 
 // Tabs
 
-class TabItem {
+class TabItem<T = unknown> {
   readonly title: string;
   readonly symbol: Symbol;
-  readonly target: RoutePath | (() => View);
+  /** The path of a tab with routes. Otherwise what the selection of the `TabView` is when this tab is open. */
+  readonly value: T;
+  readonly content: (() => View) | null;
   readonly badgeValue: Value<string | number | null>;
 
   constructor(
     title: string,
     symbol: Symbol,
-    target: RoutePath | (() => View),
+    value: T,
+    content: (() => View) | null,
     badge: Value<string | number | null> = null,
   ) {
     this.title = title;
     this.symbol = symbol;
-    this.target = target;
+    this.value = value;
+    this.content = content;
     this.badgeValue = badge;
   }
 
   /** Zero and `null` hide the badge. */
-  badge(value: Value<string | number | null>): TabItem {
-    return new TabItem(this.title, this.symbol, this.target, value);
+  badge(value: Value<string | number | null>): TabItem<T> {
+    return new TabItem(this.title, this.symbol, this.value, this.content, value);
   }
 }
 
-/** The target is a path of the app, or the content of the tab. */
-export function Tab(title: string, symbol: Symbol, target: RoutePath | (() => View)): TabItem {
-  return new TabItem(title, symbol, target);
+/** In a layout, the value is a path of the app. */
+export function Tab(title: string, options: { systemImage: Symbol; value: RoutePath }): TabItem<RoutePath>;
+/** Without routes, a tab has content. It needs a value when the `TabView` has a selection. */
+export function Tab<T>(title: string, options: { systemImage: Symbol; value: T }, content: () => View): TabItem<T>;
+export function Tab(title: string, options: { systemImage: Symbol }, content: () => View): TabItem<undefined>;
+export function Tab(
+  title: string,
+  { systemImage, value }: { systemImage: Symbol; value?: unknown },
+  content: (() => View) | null = null,
+): TabItem {
+  return new TabItem(title, systemImage, value, content);
 }
 
 class TabViewView extends View {
@@ -380,7 +392,7 @@ class TabViewView extends View {
     // a tab opens again with the pages that it had
     const stacks = new Map<string, readonly StackPage[]>();
     const links = this.tabs.map((tab) => {
-      const path = tab.target as RoutePath;
+      const path = tab.value as RoutePath;
       const link = h("a", "sui-tab", { href: router.href(path) });
       link.addEventListener("click", (event) => {
         if (!opensHere(event)) return;
@@ -435,7 +447,7 @@ class TabViewView extends View {
       untracked(() => {
         const tab = this.tabs[selected];
         if (tab && !panes.has(selected)) {
-          const pane = scope.run(() => renderScreen(tab.target as () => View, false).el);
+          const pane = scope.run(() => renderScreen(tab.content!, false).el);
           pane.classList.add("sui-page");
           panes.set(selected, pane);
           main.append(pane);
@@ -476,16 +488,23 @@ function fillTab(el: HTMLElement, tab: TabItem): void {
 }
 
 /**
- * In a layout: `TabView(this.context.content, Tab("Home", Symbol.House, "/"), ...)`.
- * Without routes: `TabView(Tab("Home", Symbol.House, () => new Home()), ...)`, with an optional binding to the index first.
+ * In a layout: `TabView(this.context.content, Tab("Home", { systemImage: Symbol.House, value: "/" }), ...)`.
+ * Without routes: `TabView(Tab("Home", { systemImage: Symbol.House }, () => new Home()), ...)`.
+ * It can start with `{ selection }`, a binding to the value of the open tab.
  */
-export function TabView(content: View, ...tabs: TabItem[]): View;
-export function TabView(selection: Binding<number>, ...tabs: TabItem[]): View;
+export function TabView(content: View, ...tabs: TabItem<RoutePath>[]): View;
+export function TabView<T>(options: { selection: Binding<T> }, ...tabs: TabItem<NoInfer<T>>[]): View;
 export function TabView(...tabs: TabItem[]): View;
-export function TabView(...args: (View | Binding<number> | TabItem)[]): View {
+export function TabView(...args: (View | { selection: Binding<unknown> } | TabItem)[]): View {
   const tabs = args.filter((arg) => arg instanceof TabItem);
   const [first] = args;
   if (first instanceof View) return new TabViewView(first, tabs, new Cell(0));
   if (first === undefined || first instanceof TabItem) return new TabViewView(null, tabs, new Cell(0));
-  return new TabViewView(null, tabs, first);
+
+  const { selection } = first;
+  const index = new ComputedBinding(
+    () => tabs.findIndex((tab) => Object.is(tab.value, selection.value)),
+    (next) => (selection.value = tabs[next]!.value),
+  );
+  return new TabViewView(null, tabs, index);
 }

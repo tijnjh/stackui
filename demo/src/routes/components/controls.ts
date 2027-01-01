@@ -8,6 +8,7 @@ import {
   Component,
   ControlSize,
   DatePicker,
+  DatePickerComponents,
   Form,
   HStack,
   If,
@@ -59,32 +60,32 @@ export default class ControlsPage extends Component {
         )
           .controlSize(ControlSize.Large)
           .buttonBorderShape(ButtonBorderShape.Capsule),
-        Button("Destructive", ButtonRole.Destructive, () => {}),
+        Button("Destructive", { role: ButtonRole.Destructive }, () => {}),
       ),
 
       Section(
         "Text fields",
-        TextField("Name", this.$.name),
-        SecureField("Password", this.$.password),
+        TextField("Name", { text: this.$.name }),
+        SecureField("Password", { text: this.$.password }),
         Text(() => `Hello, ${this.name || "stranger"}`).foregroundStyle(Color.Secondary),
       ),
 
       Section(
         "Values",
-        Toggle("Notifications", this.$.isOn),
-        Slider(this.$.volume).accessibilityLabel("Volume"),
-        ProgressView(() => this.volume),
-        Stepper(() => `Guests: ${this.guests}`, this.$.guests, { in: [1, 8] }),
-        DatePicker("Date", this.$.date),
-        ColorPicker("Color", this.$.color),
+        Toggle("Notifications", { isOn: this.$.isOn }),
+        Slider({ value: this.$.volume }).accessibilityLabel("Volume"),
+        ProgressView({ value: () => this.volume }),
+        Stepper(() => `Guests: ${this.guests}`, { value: this.$.guests, in: [1, 8] }),
+        DatePicker("Date", { selection: this.$.date, displayedComponents: DatePickerComponents.Date }),
+        ColorPicker("Color", { selection: this.$.color }),
         Picker(
           "Size",
-          this.$.size,
+          { selection: this.$.size },
           ["S", "M", "L"].map((value) => Text(value).tag(value)),
         ),
         Picker(
           "Size",
-          this.$.size,
+          { selection: this.$.size },
           ["S", "M", "L"].map((value) => Text(value).tag(value)),
         ).pickerStyle(PickerStyle.Segmented),
         HStack(ProgressView(), Text("Loading").foregroundStyle(Color.Secondary)),
@@ -92,18 +93,22 @@ export default class ControlsPage extends Component {
 
       Section(
         "Device",
-        ShareLink("Share this page", new URL(location.href), { subject: "StackUI" }),
-        PhotosPicker("Choose a photo", this.$.photo, { matching: PHPickerFilter.Images }),
+        ShareLink("Share this page", { item: new URL(location.href), subject: "StackUI" }),
+        PhotosPicker("Choose a photo", { selection: this.$.photo, matching: PHPickerFilter.Images }),
         If(
           () => this.photo,
-          () => Image(() => this.photo!, "The photo that you chose").resizable().scaledToFit().frame({ height: 200 }),
+          () =>
+            Image(() => this.photo!, { label: "The photo that you chose" })
+              .resizable()
+              .scaledToFit()
+              .frame({ height: 200 }),
         ),
       ),
     )
       .navigationTitle("Controls")
-      .alert("Delete this file?", this.$.isAlertShown, {
-        message: "You cannot get it back.",
-        actions: () => [Button("Cancel", ButtonRole.Cancel), Button("Delete", ButtonRole.Destructive)],
-      });
+      .alert("Delete this file?", { isPresented: this.$.isAlertShown, message: "You cannot get it back." }, () => [
+        Button("Cancel", { role: ButtonRole.Cancel }),
+        Button("Delete", { role: ButtonRole.Destructive }),
+      ]);
   }
 }

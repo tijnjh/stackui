@@ -52,32 +52,37 @@ class TodoForm extends Component {
 
     return Form(
       Section(
-        TextField("Title", todo.binding("title")),
-        TextField("Notes", todo.binding("notes"), { axis: Axis.Vertical }),
+        TextField("Title", { text: todo.binding("title") }),
+        TextField("Notes", { text: todo.binding("notes"), axis: Axis.Vertical }),
       ),
       Section(
-        Toggle("Done", todo.binding("isDone")),
+        Toggle("Done", { isOn: todo.binding("isDone") }),
         Picker(
           "Priority",
-          todo.binding("priority"),
+          { selection: todo.binding("priority") },
           Object.values(Priority).map((value) => Text(value).tag(value)),
         ),
       ),
       Section(
-        Button("Delete todo", ButtonRole.Destructive, () => (this.isConfirming = true)).confirmationDialog(
+        Button("Delete todo", { role: ButtonRole.Destructive }, () => (this.isConfirming = true)).confirmationDialog(
           "Delete this todo?",
-          this.$.isConfirming,
           {
+            isPresented: this.$.isConfirming,
             titleVisibility: Visibility.Visible,
             message: "This cannot be undone.",
-            actions: () => [Button("Delete todo", ButtonRole.Destructive, () => this.delete())],
           },
+          () => [Button("Delete todo", { role: ButtonRole.Destructive }, () => this.delete())],
         ),
       ),
     )
       .navigationTitle(() => this.todo.title || "Untitled")
       .navigationBarTitleDisplayMode(TitleDisplayMode.Inline)
-      .toolbar(ToolbarItem(ToolbarItemPlacement.TopBarTrailing, ShareLink("Share", () => this.todo.title)));
+      .toolbar(
+        ToolbarItem(
+          { placement: ToolbarItemPlacement.TopBarTrailing },
+          ShareLink("Share", { item: () => this.todo.title }),
+        ),
+      );
   }
 
   private delete(): void {

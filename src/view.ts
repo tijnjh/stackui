@@ -25,13 +25,13 @@ import {
   type KeyboardType,
   type ListStyle,
   type PickerStyle,
-  type PresentationDetent,
   type SubmitLabel,
   type SymbolVariant,
   type TextAlignment,
   type TextCase,
   type TextContentType,
   type TextFieldStyle,
+  type TextSelectability,
   type TitleDisplayMode,
 } from "./enums.ts";
 import {
@@ -47,12 +47,21 @@ import {
   PickerStyleKey,
   RefreshKey,
   ScreenKey,
+  SheetKey,
   SubmitActionKey,
   SubmitLabelKey,
   SymbolVariantKey,
   TextFieldStyleKey,
 } from "./keys.ts";
-import { type AlertOptions, type ConfirmationDialogOptions, presentAlert, presentConfirmationDialog, presentSheet } from "./presentation.ts";
+import {
+  type AlertOptions,
+  type ConfirmationDialogOptions,
+  type PresentationDetent,
+  type SheetOptions,
+  presentAlert,
+  presentConfirmationDialog,
+  presentSheet,
+} from "./presentation.ts";
 import {
   type Binding,
   ComputedBinding,
@@ -67,7 +76,7 @@ import {
   untracked,
 } from "./reactive.ts";
 import type { SearchOptions } from "./search.ts";
-import { type Color, type Font, type ShapeStyle, applyFill } from "./style.ts";
+import { type Angle, type Color, type Font, type ShapeStyle, applyFill } from "./style.ts";
 import { type SwipeActionsOptions, addSwipeActions, moveSwipeActions } from "./swipe.ts";
 
 /** Everything that can be placed inside a container view. */
@@ -218,7 +227,7 @@ export abstract class View {
     });
   }
 
-  aspectRatio(ratio: Value<number>, contentMode = ContentMode.Fit): this {
+  aspectRatio(ratio: Value<number>, { contentMode = ContentMode.Fit }: { contentMode?: ContentMode } = {}): this {
     return this.applying((view) => {
       const el = wrap(view);
       el.classList.add("sui-aspect");
@@ -255,34 +264,41 @@ export abstract class View {
     });
   }
 
-  background(style: Value<ShapeStyle>, shape?: Shape): this;
-  background(content: View, alignment?: Alignment): this;
-  background(content: View | Value<ShapeStyle>, extra?: Shape | Alignment): this {
-    return this.applying((view) => {
-      const el = paintable(view, Layer.Background);
+  /** A style fills the bounds of the view, or the shape `in` them. */
+  background(style: Value<ShapeStyle>, options?: { in?: Shape }): this;
+  background(content: View): this;
+  background(options: { alignment?: Alignment }, content: View): this;
+  background(
+    first: Value<ShapeStyle> | View | { alignment?: Alignment },
+    second: { in?: Shape } | View = {},
+  ): this {
+    if (first instanceof View) return this.background({}, first);
+    if (second instanceof View) {
+      const { alignment } = first as { alignment?: Alignment };
+      return this.painting(Layer.Background, (el) => el.prepend(layerElement("sui-background", second, alignment)));
+    }
 
-      if (content instanceof View) {
-        el.prepend(layerElement("sui-background", content, extra as Alignment));
-        return;
-      }
-
+    const { in: shape } = second;
+    return this.painting(Layer.Background, (el) => {
       let target = el;
-      const shape = extra as Shape | undefined;
       if (shape) {
         target = h("div", "sui-layer sui-background");
         shape.clip(target);
         el.prepend(target);
       }
-      bind(content, (style) => applyFill(target, style));
+      bind(first as Value<ShapeStyle>, (style) => applyFill(target, style));
     });
   }
 
-  overlay(content: Child, alignment = Alignment.Center): this {
+  overlay(content: Child): this;
+  overlay(options: { alignment?: Alignment }, content: Child): this;
+  overlay(...args: [content: Child] | [options: { alignment?: Alignment }, content: Child]): this {
+    const [{ alignment }, content] = args.length === 2 ? args : [{ alignment: undefined }, args[0]];
     return this.painting(Layer.Overlay, (el) => el.append(layerElement("sui-overlay", content, alignment)));
   }
 
   /** The border is drawn inside the bounds and does not change the layout. */
-  border(color: Value<Color>, width = 1): this {
+  border(color: Value<Color>, { width = 1 }: { width?: number } = {}): this {
     return this.painting(Layer.Overlay, (el) => {
       el.style.outlineOffset = px(-width);
       bind(color, ({ css }) => (el.style.outline = `${width}px solid ${css}`));
@@ -311,9 +327,9 @@ export abstract class View {
     return this.painting(Layer.Effect, (el) => bind(opacity, (value) => (el.style.opacity = String(value))));
   }
 
-  blur(radius: Value<number>): this {
+  blur(options: Value<{ radius: number }>): this {
     return this.painting(Layer.Effect, (el) =>
-      bind(radius, (value) => (el.style.filter = value ? `blur(${px(value)})` : "")),
+      bind(options, ({ radius }) => (el.style.filter = radius ? `blur(${px(radius)})` : "")),
     );
   }
 
@@ -328,9 +344,9 @@ export abstract class View {
     return this.painting(Layer.Effect, (el) => bind(scale, (value) => (el.style.scale = String(value))));
   }
 
-  /** Clockwise, in degrees. */
-  rotationEffect(degrees: Value<number>): this {
-    return this.painting(Layer.Effect, (el) => bind(degrees, (value) => (el.style.rotate = `${value}deg`)));
+  /** Clockwise. */
+  rotationEffect(angle: Value<Angle>): this {
+    return this.painting(Layer.Effect, (el) => bind(angle, ({ degrees }) => (el.style.rotate = `${degrees}deg`)));
   }
 
   preferredColorScheme(scheme: Value<ColorScheme | null>): this {
@@ -387,8 +403,8 @@ export abstract class View {
     return this.inheriting("digits", true, (el) => (el.style.fontVariantNumeric = "tabular-nums"));
   }
 
-  textSelection(isEnabled: Value<boolean> = true): this {
-    return this.inheriting("selection", isEnabled, (el, value) => (el.style.userSelect = value ? "text" : "none"));
+  textSelection(selectability: Value<TextSelectability>): this {
+    return this.inheriting("selection", selectability, (el, value) => (el.style.userSelect = value));
   }
 
   lineLimit(lines: Value<number | null>): this {
@@ -463,7 +479,7 @@ export abstract class View {
   }
 
   /** Adds a search field to the screen. Filter your content with the text. */
-  searchable(text: Binding<string>, { prompt = "Search" }: SearchOptions = {}): this {
+  searchable({ text, prompt = "Search" }: SearchOptions): this {
     return this.applying(() => {
       const screen = environment(ScreenKey);
       if (screen) screen.search.value = { text, prompt, submit: environment(SubmitActionKey) };
@@ -546,14 +562,14 @@ export abstract class View {
     });
   }
 
-  onChange<T>(of: Value<T>, action: (newValue: T, oldValue: T) => void): this {
+  onChange<T>({ of }: { of: Value<T> }, action: (oldValue: T, newValue: T) => void): this {
     return this.applying(() => {
       let previous = untracked(() => resolve(of));
       bind(of, (next) => {
         if (Object.is(next, previous)) return;
         const old = previous;
         previous = next;
-        action(next, old);
+        action(old, next);
       });
     });
   }
@@ -597,27 +613,29 @@ export abstract class View {
     });
   }
 
-  sheet(
-    isPresented: Binding<boolean>,
-    content: () => View,
-    options: { detents?: (PresentationDetent | number)[]; onDismiss?: () => void } = {},
-  ): this {
-    return this.applying((view) => presentSheet(paintable(view, Layer.Effect), isPresented, content, options));
+  sheet(options: SheetOptions, content: () => View): this {
+    return this.applying((view) => presentSheet(paintable(view, Layer.Effect), options, content));
   }
 
-  /** `actions` are buttons. Each one also closes the alert. */
-  alert(title: Value<string>, isPresented: Binding<boolean>, options: AlertOptions = {}): this {
-    return this.applying((view) => presentAlert(paintable(view, Layer.Effect), title, isPresented, options));
+  /** The heights where a sheet can rest, for the content of the sheet. It opens at the first one. */
+  presentationDetents(detents: readonly PresentationDetent[]): this {
+    return this.applying(() => {
+      const sheet = environment(SheetKey);
+      if (sheet) sheet.detents = detents;
+    });
+  }
+
+  /** `actions` are buttons. Each one also closes the alert. An alert without actions gets an OK button. */
+  alert(title: Value<string>, options: AlertOptions, actions?: () => View[]): this {
+    return this.applying((view) => presentAlert(paintable(view, Layer.Effect), title, options, actions));
   }
 
   /**
    * A popover that points at this view, so put it on the button that opens it.
    * It has no cancel button: a tap outside cancels, and runs the action with `ButtonRole.Cancel` if there is one.
    */
-  confirmationDialog(title: Value<string>, isPresented: Binding<boolean>, options: ConfirmationDialogOptions): this {
-    return this.applying((view) =>
-      presentConfirmationDialog(paintable(view, Layer.Effect), title, isPresented, options),
-    );
+  confirmationDialog(title: Value<string>, options: ConfirmationDialogOptions, actions?: () => View[]): this {
+    return this.applying((view) => presentConfirmationDialog(paintable(view, Layer.Effect), title, options, actions));
   }
 
   // Accessibility
@@ -939,13 +957,42 @@ function nextStaying(el: Node): Node | null {
   return node;
 }
 
-/** One view per item. A view is made again when its item is replaced by a different object. */
-export function ForEach<T>(items: Value<readonly T[]>, id: Id<T>, content: (item: T) => View): DynamicContent {
-  return new ForEachContent(items, id, content, false);
+interface Identifiable {
+  readonly id: unknown;
 }
 
+/**
+ * One view per item. A view is made again when its item is replaced by a different object.
+ * Items without an `id` of their own need `{ id }`, the name of a property or a function.
+ */
+export function ForEach<T extends Identifiable>(items: Value<readonly T[]>, content: (item: T) => View): DynamicContent;
+export function ForEach<T>(
+  items: Value<readonly T[]>,
+  options: { id: Id<T> },
+  content: (item: T) => View,
+): DynamicContent;
 /** Like `ForEach($items) { $item in ... }`: gives a binding to each item, and keeps its view when the item changes. */
-ForEach.binding = <T>(items: Binding<T[]>, id: Id<T>, content: (item: Binding<T>) => View): DynamicContent => {
+export function ForEach<T extends Identifiable>(
+  items: Binding<T[]>,
+  content: (item: Binding<T>) => View,
+): DynamicContent;
+export function ForEach<T>(
+  items: Binding<T[]>,
+  options: { id: Id<T> },
+  content: (item: Binding<T>) => View,
+): DynamicContent;
+export function ForEach<T>(
+  items: Value<readonly T[]> | Binding<T[]>,
+  ...args: [content: (item: never) => View] | [options: { id: Id<T> }, content: (item: never) => View]
+): DynamicContent {
+  const [{ id }, content] = args.length === 2 ? args : [{ id: "id" as keyof T }, args[0]];
+  if (isReactive(items) || Array.isArray(items)) {
+    return new ForEachContent(items as Value<readonly T[]>, id, content as (item: T) => View, false);
+  }
+  return forEachBinding(items as Binding<T[]>, id, content as (item: Binding<T>) => View);
+}
+
+function forEachBinding<T>(items: Binding<T[]>, id: Id<T>, content: (item: Binding<T>) => View): DynamicContent {
   const idOf = typeof id === "function" ? id : (item: T) => item[id];
 
   return new ForEachContent<T>(
@@ -962,7 +1009,7 @@ ForEach.binding = <T>(items: Binding<T[]>, id: Id<T>, content: (item: Binding<T>
     },
     true,
   );
-};
+}
 
 export function isOptions(value: unknown): value is object {
   return (

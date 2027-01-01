@@ -135,7 +135,7 @@ class NewTodo extends Component {
 
   get body() {
     return Form(
-      TextField("Title", this.$.title),
+      TextField("Title", { text: this.$.title }),
       Button("Add", () => this.save()).disabled(() => !this.title),
     );
   }
@@ -150,7 +150,7 @@ class NewTodo extends Component {
 - Data comes in through the constructor.
 - `body` runs **once**. Pass a function for each value that has to follow state: `Text(() => this.title)` updates, `Text(this.title)` does not.
 - Call methods in a function, `() => this.save()`. A bare `this.save` loses its `this`.
-- Make a new instance for each place: `ForEach(() => this.todos, "id", (todo) => new TodoRow(todo))`.
+- Make a new instance for each place: `ForEach(() => this.todos, (todo) => new TodoRow(todo))`.
 - A property cannot have the name of a modifier, such as `font` or `opacity`. TypeScript reports this.
 
 | SwiftUI | StackUI |
@@ -171,31 +171,65 @@ Replace objects and arrays, do not change them in place: `this.todos = [...this.
 
 State with `@State` cannot be `private`, because `this.$` only knows public properties.
 
+## Arguments
+
+Arguments have names where they have names in SwiftUI. These go together in one object:
+
+```ts
+Toggle("Wi-Fi", { isOn: this.$.isOn })
+Stepper("Guests", { value: this.$.guests, in: [1, 8] })
+```
+
+- A parameter that SwiftUI declares with `_` has no name here either: `.padding(Edge.Top, 8)`, `.font(Font.Title)`.
+- What you write in braces after a call in Swift comes last, without a name. This is the action of a button, the content of a stack or sheet, or the buttons of an alert. The second pair of braces has a name in Swift, so it has one here: `message`, `header` and `footer`.
+
+| SwiftUI | StackUI |
+| --- | --- |
+| `VStack(spacing: 12) { ... }` | `VStack({ spacing: 12 }, ...)` |
+| `Button("Delete", role: .destructive) { delete() }` | `Button("Delete", { role: ButtonRole.Destructive }, () => this.delete())` |
+| `Image(systemName: "star")` | `Image({ systemName: Symbol.Star })` |
+| `Label("Star", systemImage: "star")` | `Label("Star", { systemImage: Symbol.Star })` |
+| `NavigationLink("Settings", value: route)` | `NavigationLink("Settings", { value: "/settings" })` |
+| `ScrollView(.horizontal, showsIndicators: false) { ... }` | `ScrollView(Axis.Horizontal, { showsIndicators: false }, ...)` |
+| `Section { ... } header: { Text("A") } footer: { Text("B") }` | `Section({ header: "A", footer: "B" }, ...)` |
+| `.background(.red, in: Capsule())` | `.background(Color.Red, { in: Capsule() })` |
+| `.overlay(alignment: .top) { ... }` | `.overlay({ alignment: Alignment.Top }, ...)` |
+| `.onChange(of: name) { old, new in ... }` | `.onChange({ of: () => this.name }, (old, next) => ...)` |
+| `.sheet(isPresented: $isShown) { NewTodo() }` | `.sheet({ isPresented: this.$.isShown }, () => new NewTodo())` |
+| `.presentationDetents([.medium, .height(200)])` | `.presentationDetents([PresentationDetent.Medium, PresentationDetent.height(200)])` |
+| `.alert("Sure?", isPresented: $isShown) { ... } message: { Text("A") }` | `.alert("Sure?", { isPresented: this.$.isShown, message: "A" }, () => [...])` |
+
 ## Conditions and lists
 
 ```ts
 If(() => this.isLoggedIn, () => new Home()).else(() => new Login())
 
-ForEach(() => this.todos, "id", (todo) => Text(todo.title))
+ForEach(() => this.todos, (todo) => Text(todo.title))
 
 // with a binding to each item, like ForEach($todos) { $todo in ... }
-ForEach.binding(this.$.todos, "id", (todo) => TextField("Title", todo.binding("title")))
+ForEach(this.$.todos, (todo) => TextField("Title", { text: todo.binding("title") }))
+
+// items without an `id`, like ForEach(names, id: \.self) { name in ... }
+ForEach(() => this.names, { id: (name) => name }, (name) => Text(name))
 ```
 
 ## Swipe, refresh and search
 
 ```ts
 List(
-  ForEach(() => this.matching(this.mails), "id", (mail) =>
+  ForEach(() => this.matching(this.mails), (mail) =>
     Text(mail.subject)
       .swipeActions(
-        Button(Label("Delete", Symbol.Trash), ButtonRole.Destructive, () => this.delete(mail)),
-        Button(Label("Flag", Symbol.Flag), () => this.flag(mail)).tint(Color.Orange),
+        Button(Label("Delete", { systemImage: Symbol.Trash }), { role: ButtonRole.Destructive }, () => this.delete(mail)),
+        Button(Label("Flag", { systemImage: Symbol.Flag }), () => this.flag(mail)).tint(Color.Orange),
       )
-      .swipeActions({ edge: Edge.Leading }, Button(Label("Read", Symbol.Mail), () => this.read(mail))),
+      .swipeActions(
+        { edge: Edge.Leading },
+        Button(Label("Read", { systemImage: Symbol.Mail }), () => this.read(mail)),
+      ),
   ),
 )
-  .searchable(this.$.query, { prompt: "Search mail" })
+  .searchable({ text: this.$.query, prompt: "Search mail" })
   .refreshable(() => this.load())
 ```
 
@@ -206,14 +240,14 @@ List(
 ## Sharing and photos
 
 ```ts
-ShareLink("Share", new URL("https://example.com"), { subject: "Example", message: "Look at this" })
+ShareLink("Share", { item: new URL("https://example.com"), subject: "Example", message: "Look at this" })
 
 // @State accessor photo: File | null = null
-PhotosPicker("Choose a photo", this.$.photo, { matching: PHPickerFilter.Images })
+PhotosPicker("Choose a photo", { selection: this.$.photo, matching: PHPickerFilter.Images })
 If(() => this.photo, () => Image(() => this.photo!).resizable().scaledToFit())
 
 // @State accessor photos: File[] = []
-PhotosPicker("Choose photos", this.$.photos, { maxSelectionCount: 5 })
+PhotosPicker("Choose photos", { selection: this.$.photos, maxSelectionCount: 5 })
 ```
 
 - `ShareLink` opens the share sheet of the device. The item is a `URL`, a text or a `File`. In a browser without a share sheet, it copies the link or text. Both need HTTPS or `localhost`, and without it the button is disabled.
@@ -237,7 +271,7 @@ Text("Hello").modifier(new Card());
 
 ## Enums
 
-Where SwiftUI writes `.leading`, StackUI writes `HorizontalAlignment.Leading`. `Color`, `Font`, `Animation` and `Transition` are structs in SwiftUI and classes here, so they chain too: `Color.Blue.opacity(0.5)`, `Font.Title.bold()`.
+Where SwiftUI writes `.leading`, StackUI writes `HorizontalAlignment.Leading`. `Color`, `Font`, `Animation`, `Transition`, `Angle` and `PresentationDetent` are structs in SwiftUI and classes here, so they chain too: `Color.Blue.opacity(0.5)`, `Font.Title.bold()`. Their functions work like in Swift: `new Color({ red: 1, green: 0.5, blue: 0 })`, `Angle.degrees(45)`, `Animation.easeIn({ duration: 0.3 })`.
 
 ## Routes
 
@@ -264,8 +298,8 @@ export default class Layout extends Component {
   get body() {
     return TabView(
       NavigationStack(this.context.content),
-      Tab("Home", Symbol.House, "/"),
-      Tab("Settings", Symbol.Gear, "/settings"),
+      Tab("Home", { systemImage: Symbol.House, value: "/" }),
+      Tab("Settings", { systemImage: Symbol.Gear, value: "/settings" }),
     );
   }
 }
@@ -282,11 +316,21 @@ export default class TodoPage extends Component {
 }
 ```
 
-Go to a page with `NavigationLink("Settings", "/settings")`, `router.push(path)`, `router.replace(path)` or `router.back()`. The Vite plugin generates `src/stackui-env.d.ts`, so a path that does not exist is a type error.
+Go to a page with `NavigationLink("Settings", { value: "/settings" })`, `router.push(path)`, `router.replace(path)` or `router.back()`. The Vite plugin generates `src/stackui-env.d.ts`, so a path that does not exist is a type error.
 
 Pages below the current one stay alive. Going back restores their state and scroll position.
 
 Each tab of a `TabView` keeps its own pages, so it opens where you left it. A tap on the selected tab goes back to its first page, and then to the top.
+
+Without routes, each tab has content. To read or change the open tab, bind the selection to the `value` of the tabs:
+
+```ts
+TabView(
+  { selection: this.$.page },
+  Tab("Home", { systemImage: Symbol.House, value: Page.Home }, () => new Home()),
+  Tab("Settings", { systemImage: Symbol.Gear, value: Page.Settings }, () => new Settings()),
+)
+```
 
 ## Home screen
 
@@ -319,8 +363,10 @@ iOS reads the icon, the name and the launch images when someone adds the app. Af
 ```ts
 withAnimation(Animation.Bouncy, () => (this.isExpanded = !this.isExpanded));
 
-If(() => this.isShown, () => new Banner().transition(Transition.move(Edge.Bottom)));
+If(() => this.isShown, () => new Banner().transition(Transition.move({ edge: Edge.Bottom })));
 ```
+
+`Animation.EaseIn` has the default duration, and `Animation.easeIn({ duration: 0.3 })` has its own. The other curves and springs have both forms too, such as `Animation.bouncy({ duration: 0.4, extraBounce: 0.1 })`.
 
 `.animation(Animation.Smooth)` animates every change inside a view. With reduced motion turned on, movement becomes a fade.
 
@@ -341,13 +387,13 @@ The floating bars and dialogs share a few CSS variables, which you can change in
 }
 ```
 
-Like an iOS app, the page does not zoom with two fingers or a double tap. The zoom of a desktop browser still works. On an iPhone or iPad, the text follows the text size in the settings of the device, except for a font with a size in points: `Font.system(20)`.
+Like an iOS app, the page does not zoom with two fingers or a double tap. The zoom of a desktop browser still works. On an iPhone or iPad, the text follows the text size in the settings of the device, except for a font with a size in points: `Font.system({ size: 20 })`.
 
 On an iPhone or iPad, Safari draws `Toggle`, `Slider` and `ColorPicker` itself, with the look of the installed iOS version. `Picker`, `DatePicker` and `ColorPicker` open the menu, calendar and color picker of the device. Other mobile browsers show copies of the iOS controls.
 
 ## Differences from SwiftUI
 
-- `Image.system` uses [Lucide](https://lucide.dev) icons through the `Symbol` enum, because SF Symbols is only licensed for Apple platforms.
+- `Image({ systemName })` uses [Lucide](https://lucide.dev) icons through the `Symbol` enum, because SF Symbols is only licensed for Apple platforms.
 - Apple devices show San Francisco. Apple does not allow it elsewhere, so other systems show [Pretendard](https://github.com/orioncactus/pretendard), with the letter spacing, capital height and line height of San Francisco. The package includes the font (292 kB, SIL Open Font License), and an Apple device does not download it. Set `--sui-font` to use another font.
 - Built-in views are functions, `Text("a")`, and your own components need `new`. JavaScript cannot call a class without it.
 - Not included: grids, your own gestures, general-purpose popovers and server rendering.

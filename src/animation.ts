@@ -8,16 +8,29 @@ interface Timing {
   delay: number;
 }
 
+interface PresetOptions {
+  duration?: number;
+  extraBounce?: number;
+}
+
+interface SpringOptions {
+  duration?: number;
+  bounce?: number;
+  response?: number;
+  dampingFraction?: number;
+  velocity?: number;
+}
+
 /** Equivalent to SwiftUI's `Animation`. All durations are in seconds. */
 export class Animation {
   static readonly Linear = new Animation({ duration: 0.35, easing: "linear", delay: 0 });
   static readonly EaseIn = new Animation({ duration: 0.35, easing: "cubic-bezier(0.42, 0, 1, 1)", delay: 0 });
   static readonly EaseOut = new Animation({ duration: 0.35, easing: "cubic-bezier(0, 0, 0.58, 1)", delay: 0 });
   static readonly EaseInOut = new Animation({ duration: 0.35, easing: "cubic-bezier(0.42, 0, 0.58, 1)", delay: 0 });
-  static readonly Smooth = Animation.spring({ response: 0.5, dampingFraction: 1 });
-  static readonly Snappy = Animation.spring({ response: 0.5, dampingFraction: 0.85 });
-  static readonly Bouncy = Animation.spring({ response: 0.5, dampingFraction: 0.7 });
-  static readonly Default = Animation.spring({ response: 0.5, dampingFraction: 1 });
+  static readonly Smooth = Animation.smooth();
+  static readonly Snappy = Animation.snappy();
+  static readonly Bouncy = Animation.bouncy();
+  static readonly Default = Animation.spring();
 
   readonly timing: Timing;
 
@@ -25,8 +38,46 @@ export class Animation {
     this.timing = timing;
   }
 
+  static linear({ duration }: { duration: number }): Animation {
+    return new Animation({ ...Animation.Linear.timing, duration });
+  }
+
+  static easeIn({ duration }: { duration: number }): Animation {
+    return new Animation({ ...Animation.EaseIn.timing, duration });
+  }
+
+  static easeOut({ duration }: { duration: number }): Animation {
+    return new Animation({ ...Animation.EaseOut.timing, duration });
+  }
+
+  static easeInOut({ duration }: { duration: number }): Animation {
+    return new Animation({ ...Animation.EaseInOut.timing, duration });
+  }
+
+  /** A spring without bounce. */
+  static smooth({ duration = 0.5, extraBounce = 0 }: PresetOptions = {}): Animation {
+    return Animation.spring({ duration, bounce: extraBounce });
+  }
+
+  /** A spring with a small bounce. */
+  static snappy({ duration = 0.5, extraBounce = 0 }: PresetOptions = {}): Animation {
+    return Animation.spring({ duration, bounce: 0.15 + extraBounce });
+  }
+
+  /** A spring with a clear bounce. */
+  static bouncy({ duration = 0.5, extraBounce = 0 }: PresetOptions = {}): Animation {
+    return Animation.spring({ duration, bounce: 0.3 + extraBounce });
+  }
+
+  /** `duration` is how long the spring seems to take. It needs a bit longer to come to rest. */
+  static spring(options?: { duration?: number; bounce?: number }): Animation;
   /** `velocity` is in distances per second, where 1 is the full distance to the target. */
-  static spring(options: { response?: number; dampingFraction?: number; velocity?: number } = {}): Animation {
+  static spring(options: { response?: number; dampingFraction?: number; velocity?: number }): Animation;
+  static spring(options: SpringOptions = {}): Animation {
+    if (!("response" in options || "dampingFraction" in options)) {
+      const { duration = 0.5, bounce = 0, velocity = 0 } = options;
+      return Animation.spring({ response: duration, dampingFraction: 1 - bounce, velocity });
+    }
     const { response = 0.5, dampingFraction = 0.825, velocity = 0 } = options;
     const damping = Math.min(Math.max(dampingFraction, 0.1), 1);
     const omega = (2 * Math.PI) / response;
@@ -44,17 +95,12 @@ export class Animation {
     return new Animation({ duration, easing: `linear(${points.join(", ")}, 1)`, delay: 0 });
   }
 
-  /** The length of the animation, in seconds. */
-  duration(duration: number): Animation {
-    return new Animation({ ...this.timing, duration });
-  }
-
   delay(delay: number): Animation {
     return new Animation({ ...this.timing, delay });
   }
 
   speed(speed: number): Animation {
-    return this.duration(this.timing.duration / speed);
+    return new Animation({ ...this.timing, duration: this.timing.duration / speed });
   }
 }
 
@@ -113,39 +159,42 @@ export function withAnimation(first: Animation | (() => void), second?: () => vo
 
 /** How a view appears and disappears when the change is animated. */
 export class Transition {
-  static readonly Identity = new Transition({}, {});
-  static readonly Opacity = new Transition({ opacity: 0 }, { opacity: 0 });
-  static readonly Scale = new Transition({ scale: 0.01 }, { scale: 0.01 });
-  static readonly Slide = new Transition({ translate: "-100vw 0" }, { translate: "100vw 0" });
+  static readonly Identity = new Transition({ insertion: {}, removal: {} });
+  static readonly Opacity = new Transition({ insertion: { opacity: 0 }, removal: { opacity: 0 } });
+  static readonly Scale = new Transition({ insertion: { scale: 0.01 }, removal: { scale: 0.01 } });
+  static readonly Slide = new Transition({ insertion: { translate: "-100vw 0" }, removal: { translate: "100vw 0" } });
 
   readonly insertion: Keyframe;
   readonly removal: Keyframe;
 
-  constructor(insertion: Keyframe, removal: Keyframe) {
+  constructor({ insertion, removal }: { insertion: Keyframe; removal: Keyframe }) {
     this.insertion = insertion;
     this.removal = removal;
   }
 
-  static move(edge: Edge.Top | Edge.Bottom | Edge.Leading | Edge.Trailing): Transition {
+  static move({ edge }: { edge: Edge.Top | Edge.Bottom | Edge.Leading | Edge.Trailing }): Transition {
     const translate = {
       [Edge.Top]: "0 -100%",
       [Edge.Bottom]: "0 100%",
       [Edge.Leading]: "-100% 0",
       [Edge.Trailing]: "100% 0",
     }[edge];
-    return new Transition({ translate }, { translate });
+    return new Transition({ insertion: { translate }, removal: { translate } });
   }
 
   static scale(scale: number): Transition {
-    return new Transition({ scale }, { scale });
+    return new Transition({ insertion: { scale }, removal: { scale } });
   }
 
-  static asymmetric(insertion: Transition, removal: Transition): Transition {
-    return new Transition(insertion.insertion, removal.removal);
+  static asymmetric({ insertion, removal }: { insertion: Transition; removal: Transition }): Transition {
+    return new Transition({ insertion: insertion.insertion, removal: removal.removal });
   }
 
-  combined(other: Transition): Transition {
-    return new Transition({ ...this.insertion, ...other.insertion }, { ...this.removal, ...other.removal });
+  combined({ with: other }: { with: Transition }): Transition {
+    return new Transition({
+      insertion: { ...this.insertion, ...other.insertion },
+      removal: { ...this.removal, ...other.removal },
+    });
   }
 }
 

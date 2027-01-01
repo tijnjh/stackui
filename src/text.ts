@@ -115,13 +115,17 @@ class SymbolView extends View {
   }
 }
 
-/** An image from a URL or a file. Use an empty `alt` for decoration. */
-export function Image(source: Value<string | Blob>, alt = ""): ImageView {
-  return new ImageView(source, alt);
+/** An image from a URL or a file. Screen readers read the `label`, so leave it out for decoration. */
+export function Image(source: Value<string | Blob>, options?: { label?: string }): ImageView;
+/** An icon. It follows the font size and text color. */
+export function Image(options: { systemName: Value<Symbol> }): View;
+export function Image(
+  first: Value<string | Blob> | { systemName: Value<Symbol> },
+  { label = "" }: { label?: string } = {},
+): View {
+  if (typeof first === "object" && "systemName" in first) return new SymbolView(first.systemName);
+  return new ImageView(first, label);
 }
-
-/** An icon, like `Image(systemName:)`. It follows the font size and text color. */
-Image.system = (symbol: Value<Symbol>): View => new SymbolView(symbol);
 
 class LabelView extends View {
   protected override paintsOnBase = true;
@@ -140,8 +144,8 @@ class LabelView extends View {
 }
 
 /** A title with an icon. */
-export function Label(title: Value<string>, symbol: Value<Symbol>): View {
-  return new LabelView(title, symbol);
+export function Label(title: Value<string>, { systemImage }: { systemImage: Value<Symbol> }): View {
+  return new LabelView(title, systemImage);
 }
 
 /** Many views take either a text or a view as their label. */
