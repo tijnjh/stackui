@@ -1,6 +1,6 @@
 {
   "name": "@tijnjh/stackui",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "A SwiftUI-style UI framework for TypeScript",
   "license": "MIT",
   "author": "Tijn Huisman <hoi@tijn.dev> (https://tijn.dev)",
