@@ -1,5 +1,6 @@
 import { moveTransition } from "./animation.ts";
 import { h } from "./dom.ts";
+import { keep } from "./lazy.ts";
 import { type Binding, Cell, type EnvironmentKey, PropertyBinding, Scope, environment } from "./reactive.ts";
 import { View, setFill } from "./view.ts";
 
@@ -42,7 +43,8 @@ export abstract class Component extends View {
     Scope.current!.onDispose(() => placed.delete(this));
 
     for (const task of placementTasks.get(this) ?? []) task();
-    return this.body.render();
+    const body: View = keep(this, () => body) ?? this.body;
+    return body.render();
   }
 
   // modifiers wrap a component instead of copying it, because a copy does not have its private members

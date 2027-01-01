@@ -1,6 +1,7 @@
 import { h, px } from "./dom.ts";
 import { Alignment, Axis, HorizontalAlignment, VerticalAlignment } from "./enums.ts";
-import { InListKey, ListStyleKey, RefreshKey } from "./keys.ts";
+import { HorizontalViewportKey, InListKey, ListStyleKey, RefreshKey, VerticalViewportKey } from "./keys.ts";
+import { LazyViewport } from "./lazy.ts";
 import { makeRefreshable } from "./refresh.ts";
 import { makeSwipeable } from "./swipe.ts";
 import { Scope, type Value, bind, environment } from "./reactive.ts";
@@ -24,18 +25,32 @@ class StackView extends View {
   readonly axis: Axis;
   readonly options: StackOptions<HorizontalAlignment | VerticalAlignment>;
   readonly children: Child[];
+  readonly isLazy: boolean;
 
-  constructor(axis: Axis, options: StackOptions<HorizontalAlignment | VerticalAlignment>, children: Child[]) {
+  constructor(
+    axis: Axis,
+    options: StackOptions<HorizontalAlignment | VerticalAlignment>,
+    children: Child[],
+    isLazy = false,
+  ) {
     super();
     this.axis = axis;
     this.options = options;
     this.children = children;
+    this.isLazy = isLazy;
   }
 
   protected build(): HTMLElement {
-    const el = h("div", this.axis === Axis.Vertical ? "sui-box sui-vstack" : "sui-hstack");
+    const isVertical = this.axis === Axis.Vertical;
+    const el = h("div", isVertical ? "sui-box sui-vstack" : "sui-hstack");
     if (this.options.alignment) el.style.alignItems = this.options.alignment;
     bind(this.options.spacing ?? 8, (spacing) => (el.style.gap = px(spacing)));
+    if (this.isLazy) {
+      // the size must not depend on which rows there are
+      setFill(el, { x: isVertical, y: !isVertical });
+      mountChildren(el, this.children, { viewport: environment(isVertical ? VerticalViewportKey : HorizontalViewportKey) });
+      return el;
+    }
     if (this.options.spacing === undefined) el.classList.add("sui-default-spacing");
     setFill(el, {});
     mountChildren(el, this.children);
@@ -49,6 +64,19 @@ export function VStack(...args: StackArguments<StackOptions<HorizontalAlignment>
 
 export function HStack(...args: StackArguments<StackOptions<VerticalAlignment>>): View {
   return new StackView(Axis.Horizontal, ...splitOptions<StackOptions<VerticalAlignment>>(args));
+}
+
+/**
+ * A `VStack` for many views in a `ScrollView`. It only makes the views of a `ForEach` that are near the screen.
+ * They keep their state while they are away.
+ */
+export function LazyVStack(...args: StackArguments<StackOptions<HorizontalAlignment>>): View {
+  return new StackView(Axis.Vertical, ...splitOptions<StackOptions<HorizontalAlignment>>(args), true);
+}
+
+/** Like `LazyVStack`, in a `ScrollView` with a horizontal axis. */
+export function LazyHStack(...args: StackArguments<StackOptions<VerticalAlignment>>): View {
+  return new StackView(Axis.Horizontal, ...splitOptions<StackOptions<VerticalAlignment>>(args), true);
 }
 
 class ZStackView extends View {
@@ -123,9 +151,9 @@ class ScrollViewView extends View {
   protected build(): HTMLElement {
     const isVertical = this.axis === Axis.Vertical;
     const content = h("div", isVertical ? "sui-box sui-vstack" : "sui-hstack");
-    mountChildren(content, this.children);
-
     const el = h("div", isVertical ? "sui-scroll" : "sui-scroll-x", {}, content);
+    provideViewport(el, content, this.axis);
+    mountChildren(content, this.children);
     const refresh = environment(RefreshKey);
     if (refresh && isVertical) makeRefreshable(el, refresh);
     if (!this.showsIndicators) el.classList.add("sui-no-indicators");
@@ -148,6 +176,13 @@ export function ScrollView(...args: [Axis, ...StackArguments<ScrollOptions>] | S
     (hasAxis ? rest : args) as StackArguments<ScrollOptions>,
   );
   return new ScrollViewView(hasAxis ? first : Axis.Vertical, showsIndicators, children);
+}
+
+/** Lets the content be lazy. Without a layout, as in tests with jsdom, there is no way to know what is on the screen. */
+function provideViewport(scroller: HTMLElement, content: HTMLElement, axis: Axis, onLayout?: () => void): void {
+  if (typeof ResizeObserver === "undefined") return;
+  const key = axis === Axis.Vertical ? VerticalViewportKey : HorizontalViewportKey;
+  Scope.current!.provide(key, new LazyViewport(scroller, content, axis, onLayout));
 }
 
 // Shapes
@@ -234,8 +269,8 @@ class ListView extends View {
     const el = h("div", `sui-scroll sui-list${this.isForm ? " sui-form" : ""}`, {}, content);
     el.dataset.style = environment(ListStyleKey);
     setFill(el, { x: true, y: true });
+    provideViewport(el, content, Axis.Vertical, () => alignSeparators(content));
     mountRows(content, this.children);
-    alignSeparators(content);
     el.addEventListener("click", selectRow);
     const refresh = environment(RefreshKey);
     if (refresh) makeRefreshable(el, refresh);
@@ -245,28 +280,23 @@ class ListView extends View {
 
 /** A separator starts at the first text of the row above it, like the default `listRowSeparatorLeading` in SwiftUI. */
 function alignSeparators(content: HTMLElement): void {
-  if (typeof ResizeObserver === "undefined") return;
-  const observer = new ResizeObserver(() => {
-    const isRtl = getComputedStyle(content).direction === "rtl";
-    const starts = [...content.querySelectorAll<HTMLElement>(".sui-row")].map((row) => {
-      const text = row.querySelector(".sui-text:not(.sui-segmented *, .sui-swipe-actions *), .sui-input");
-      if (!text?.getClientRects().length) return { row, start: null };
-      const [outer, inner] = [row.getBoundingClientRect(), text.getBoundingClientRect()];
-      return { row, start: isRtl ? outer.right - inner.right : inner.left - outer.left };
-    });
-    // written after all of them are read, so that the page is laid out once
-    const set = (row: Element | null, name: string, start: number | null) => {
-      if (!(row instanceof HTMLElement) || !row.matches(".sui-row")) return;
-      if (start === null) row.style.removeProperty(name);
-      else row.style.setProperty(name, px(start));
-    };
-    for (const { row, start } of starts) {
-      set(row, "--sui-text-start", start);
-      set(row.nextElementSibling, "--sui-separator-start", start);
-    }
+  const isRtl = getComputedStyle(content).direction === "rtl";
+  const starts = [...content.querySelectorAll<HTMLElement>(".sui-row")].map((row) => {
+    const text = row.querySelector(".sui-text:not(.sui-segmented *, .sui-swipe-actions *), .sui-input");
+    if (!text?.getClientRects().length) return { row, start: null };
+    const [outer, inner] = [row.getBoundingClientRect(), text.getBoundingClientRect()];
+    return { row, start: isRtl ? outer.right - inner.right : inner.left - outer.left };
   });
-  observer.observe(content);
-  Scope.current!.onDispose(() => observer.disconnect());
+  // written after all of them are read, so that the page is laid out once
+  const set = (row: Element | null, name: string, start: number | null) => {
+    if (!(row instanceof HTMLElement) || !row.matches(".sui-row")) return;
+    if (start === null) row.style.removeProperty(name);
+    else row.style.setProperty(name, px(start));
+  };
+  for (const { row, start } of starts) {
+    set(row, "--sui-text-start", start);
+    set(row.nextElementSibling, "--sui-separator-start", start);
+  }
 }
 
 /** A row stays selected while the page that it opened is there. The router clears it. Other rows only light up. */
@@ -277,7 +307,7 @@ function selectRow(event: MouseEvent): void {
   if (!row.matches(".sui-link")) setTimeout(() => row.classList.remove("sui-selected"), 50);
 }
 
-/** A scrolling list. Each child is a row, use `Section` for groups. */
+/** A scrolling list. Each child is a row, use `Section` for groups. It only makes the rows of a `ForEach` that are near the screen. */
 export function List(...children: Child[]): View {
   return new ListView(children).environment(InListKey, true);
 }
@@ -288,7 +318,7 @@ export function Form(...children: Child[]): View {
 }
 
 function mountRows(container: HTMLElement, children: Child[]): void {
-  mountChildren(container, children, (el) => {
+  const wrapChild = (el: HTMLElement) => {
     if (el.classList.contains("sui-section")) return el;
     const row = h("div", "sui-row sui-box", {}, el);
     // a form of macOS shows the names of fields and segmented controls beside them
@@ -297,7 +327,9 @@ function mountRows(container: HTMLElement, children: Child[]): void {
     setFill(row, { x: true, y: false });
     makeSwipeable(row, el);
     return row;
-  });
+  };
+  // a section outside a list is in a stack that is not lazy
+  mountChildren(container, children, { wrapChild, viewport: environment(InListKey) ? environment(VerticalViewportKey) : null });
 }
 
 interface SectionOptions {
