@@ -40,6 +40,7 @@ import {
   ButtonStyleKey,
   ControlSizeKey,
   DisabledKey,
+  KeptKey,
   KeyboardTypeKey,
   LabelsHiddenKey,
   LineLimitKey,
@@ -53,6 +54,7 @@ import {
   SymbolVariantKey,
   TextFieldStyleKey,
 } from "./keys.ts";
+import { LazyRange, type LazyRow, type LazyViewport, firstEstimate, keep, placeBefore } from "./lazy.ts";
 import {
   type AlertOptions,
   type ConfirmationDialogOptions,
@@ -763,6 +765,8 @@ export interface Host {
   container: HTMLElement;
   /** Lists use this to put each child in a row. */
   wrapChild?: (el: HTMLElement) => HTMLElement;
+  /** Lazy containers have this. A `ForEach` in it only makes the rows near the screen. */
+  viewport?: LazyViewport | null;
 }
 
 /** Content that places a changing number of views in its parent. */
@@ -770,8 +774,8 @@ export abstract class DynamicContent {
   abstract mount(host: Host, before: Node | null): void;
 }
 
-export function mountChildren(el: HTMLElement, children: readonly Content[], wrapChild?: Host["wrapChild"]): void {
-  mountChild(children, wrapChild ? { container: el, wrapChild } : { container: el });
+export function mountChildren(el: HTMLElement, children: readonly Content[], options: Omit<Host, "container"> = {}): void {
+  mountChild(children, { container: el, ...options });
   syncFill(el);
 }
 
@@ -860,13 +864,17 @@ class IfContent extends DynamicContent {
 
   mount(host: Host, before: Node | null): void {
     const region = new Region(host, before);
+    let shown: { isTrue: boolean; content: Content } | undefined = keep(this, () => shown);
     let previous: boolean | undefined;
 
     bind(this.#condition, (value) => {
       const isTrue = Boolean(value);
       if (isTrue === previous) return;
       previous = isTrue;
-      region.replace(() => (isTrue ? this.#then() : this.#otherwise?.()));
+      region.replace(() => {
+        if (shown?.isTrue !== isTrue) shown = { isTrue, content: isTrue ? this.#then() : this.#otherwise?.() };
+        return shown.content;
+      });
     });
   }
 }
@@ -878,10 +886,14 @@ export function If(condition: Value<unknown>, content: () => Child): IfContent {
 
 type Id<T> = keyof T | ((item: T) => unknown);
 
-interface Entry<T> {
+interface Row<T> extends LazyRow {
+  readonly id: unknown;
   item: T;
-  el: HTMLElement;
-  scope: Scope;
+  /** Has the state of the row, also while there is no element. */
+  view: View | null;
+  /** What the views inside `view` keep while there is no element. */
+  kept: WeakMap<object, unknown> | null;
+  scope: Scope | null;
 }
 
 class ForEachContent<T> extends DynamicContent {
@@ -900,61 +912,88 @@ class ForEachContent<T> extends DynamicContent {
 
   mount(host: Host, before: Node | null): void {
     const owner = Scope.current;
+    const { container, viewport } = host;
     const end = new Comment();
-    host.container.insertBefore(end, before);
-    let entries = new Map<unknown, Entry<T>>();
+    container.insertBefore(end, before);
+
+    const show = (row: Row<T>) => {
+      const scope = (row.scope = new Scope(owner));
+      if (viewport) scope.provide(KeptKey, (row.kept ??= new WeakMap()));
+      row.el = scope.run(() => renderInto(host, (row.view ??= this.#content(row.item, row.id))));
+    };
+    const hide = (row: Row<T>) => {
+      row.scope?.dispose();
+      row.scope = row.el = null;
+    };
+    let rows: Row<T>[] =
+      keep(this, () => {
+        rows.forEach(hide);
+        return rows;
+      }) ?? [];
     let mounted = false;
+
+    const range = viewport && new LazyRange(container, end, viewport, { show, hide });
 
     bind(this.#items, (items) => {
       const animation = mounted ? currentAnimation() : null;
       mounted = true;
+      const inserted: Row<T>[] = [];
 
-      const next = new Map<unknown, Entry<T>>();
-      const inserted: HTMLElement[] = [];
+      const replaceRows = () => {
+        const previous = new Map(rows.map((row) => [row.id, row]));
+        const next = new Map<unknown, Row<T>>();
 
-      for (const item of items) {
-        const id = this.#id(item);
-        if (next.has(id)) throw new Error(`ForEach: the id ${String(id)} is used more than once`);
+        for (const item of items) {
+          const id = this.#id(item);
+          if (next.has(id)) throw new Error(`ForEach: the id ${String(id)} is used more than once`);
 
-        const existing = entries.get(id);
-        if (existing && (this.#keepsChanged || Object.is(existing.item, item))) {
-          existing.item = item;
-          next.set(id, existing);
-          continue;
+          const existing = previous.get(id);
+          if (existing && (this.#keepsChanged || Object.is(existing.item, item))) {
+            existing.item = item;
+            next.set(id, existing);
+            if (!range && !existing.el) show(existing);
+            continue;
+          }
+
+          const { length = firstEstimate, measured = null } = existing ?? {};
+          const row: Row<T> = { id, item, view: null, kept: null, el: null, scope: null, length, measured };
+          next.set(id, row);
+          if (!range || existing?.el) show(row);
+
+          if (existing?.el) {
+            existing.el.replaceWith(row.el!);
+            viewport?.replaceAnchor(existing.el, row.el!);
+          } else if (!existing) inserted.push(row);
         }
 
-        const scope = new Scope(owner);
-        const el = scope.run(() => renderInto(host, this.#content(item, id)));
-        next.set(id, { item, el, scope });
+        const staying = [...next.keys()].filter((id) => previous.has(id));
+        const isMoved = rows.filter(({ id }) => next.has(id)).some(({ id }, index) => id !== staying[index]);
 
-        if (existing) existing.el.replaceWith(el);
-        else inserted.push(el);
-      }
+        for (const row of rows) {
+          const { id, el } = row;
+          if (next.get(id) === row) continue;
+          hide(row);
+          if (el && !next.has(id)) removeAnimated(el, viewport?.isBeforeScreen(el) ? null : animation);
+        }
+        rows = [...next.values()];
 
-      for (const [id, entry] of entries) {
-        if (next.get(id) === entry) continue;
-        entry.scope.dispose();
-        if (!next.has(id)) removeAnimated(entry.el, animation);
-      }
-      entries = next;
+        if (range) {
+          if (isMoved) viewport.releaseAnchors();
+          range.rows = rows;
+          range.arrange();
+          return;
+        }
+        placeBefore(container, rows.map(({ el }) => el!), end);
+        syncFill(container);
+      };
 
-      // back to front, and only move what is out of place, because a move resets focus and scroll position
-      let following: Node = end;
-      for (const { el } of [...next.values()].reverse()) {
-        if (nextStaying(el) !== following) host.container.insertBefore(el, following);
-        following = el;
-      }
-
-      syncFill(host.container);
-      for (const el of inserted) insertAnimated(el, animation);
+      if (viewport) viewport.update(replaceRows);
+      else replaceRows();
+      for (const { el } of inserted) if (el && !viewport?.isBeforeScreen(el)) insertAnimated(el, animation);
     });
-  }
-}
 
-function nextStaying(el: Node): Node | null {
-  let node = el.nextSibling;
-  while (node && isLeaving(node)) node = node.nextSibling;
-  return node;
+    if (range) viewport.add(range);
+  }
 }
 
 interface Identifiable {
