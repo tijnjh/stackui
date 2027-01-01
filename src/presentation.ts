@@ -5,12 +5,14 @@ import {
   ActionRunnerKey,
   ButtonStyleKey,
   DismissKey,
+  HorizontalViewportKey,
   InListKey,
   InNavigationKey,
   InTabsKey,
   RefreshKey,
   ScreenKey,
   SheetKey,
+  VerticalViewportKey,
 } from "./keys.ts";
 import { PlatformKey, isDesktop } from "./platform.ts";
 import { anchorPopover, enterPopover, leavePopover } from "./popover.ts";
@@ -125,6 +127,8 @@ function present(host: HTMLElement, isPresented: Binding<boolean>, presentation:
     scope.provide(ScreenKey, null);
     scope.provide(SheetKey, null);
     scope.provide(RefreshKey, null);
+    scope.provide(VerticalViewportKey, null);
+    scope.provide(HorizontalViewportKey, null);
     scope.provide(ActionRunnerKey, ActionRunnerKey.defaultValue);
 
     // the dialog is a child of the view that presents it, which must not see its events
