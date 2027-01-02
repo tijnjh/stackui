@@ -204,6 +204,10 @@ Stepper("Guests", { value: this.$.guests, in: [1, 8] })
 ```ts
 If(() => this.isLoggedIn, () => new Home()).else(() => new Login())
 
+If(() => this.error, () => new ErrorMessage())
+  .elseIf(() => this.isLoading, () => ProgressView())
+  .else(() => new Results())
+
 ForEach(() => this.todos, (todo) => Text(todo.title))
 
 // with a binding to each item, like ForEach($todos) { $todo in ... }

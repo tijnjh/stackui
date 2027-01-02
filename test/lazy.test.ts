@@ -195,6 +195,49 @@ afterEach(() => {
 });
 
 describe("a lazy container", () => {
+  it("keeps the state of every branch of an If while a row is away", async () => {
+    class Step extends Observable {
+      @State accessor now = 0;
+    }
+    const step = new Step();
+    model.items = items(1000);
+    installLayout();
+    await show(
+      List(
+        ForEach(
+          () => model.items,
+          (item) =>
+            VStack(
+              If(() => step.now === 0, () => new Counter("a"))
+                .elseIf(() => step.now === 1, () => new Counter("b"))
+                .elseIf(() => step.now === 2, () => new Counter("c"))
+                .else(() => new Counter("d")),
+            ).element((el) => sized(el, item)),
+        ),
+      ),
+    );
+
+    for (const [now, name] of ["a", "b", "c", "d"].entries()) {
+      step.now = now;
+      button(0, name).click();
+      expect(find(0)!.textContent).toBe(`${name}1`);
+      scrollTo(20_000);
+      rest();
+      expect(find(0)).toBeNull();
+      scrollTo(0);
+      rest();
+      expect(find(0)!.textContent).toBe(`${name}1`);
+    }
+
+    // a branch that changed while the row was away is made again
+    scrollTo(20_000);
+    rest();
+    step.now = 1;
+    scrollTo(0);
+    rest();
+    expect(find(0)!.textContent).toBe("b0");
+  });
+
   it("makes all rows when there is no layout", async () => {
     await show(List(rows()));
     expect(ids()).toHaveLength(1000);
