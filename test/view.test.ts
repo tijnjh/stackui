@@ -104,6 +104,66 @@ describe("modifiers", () => {
   });
 });
 
+describe("repeated modifiers", () => {
+  const all = (root: HTMLElement, selector: string) => [...root.querySelectorAll(selector)];
+
+  it("keep every layer", () => {
+    const root = show(
+      Text("a").overlay(Text("b")).overlay(Text("c")).background(Text("d")).background(Text("e")),
+    );
+    expect(all(root, ".sui-overlay").map((el) => el.textContent)).toEqual(["b", "c"]);
+    expect(all(root, ".sui-background").map((el) => el.textContent).sort()).toEqual(["d", "e"]);
+  });
+
+  it("keep every effect, also when they use the same CSS property", () => {
+    const root = show(Text("a").blur({ radius: 1 }).shadow({ radius: 2 }).blur({ radius: 3 }).opacity(0.5).opacity(0.25));
+    const styles = all(root, "*").map((el) => (el as HTMLElement).style);
+    expect(styles.map(({ filter }) => filter).filter(Boolean).reverse()).toEqual([
+      "blur(1px)",
+      expect.stringContaining("drop-shadow"),
+      "blur(3px)",
+    ]);
+    expect(styles.map(({ opacity }) => opacity).filter(Boolean).reverse()).toEqual(["0.5", "0.25"]);
+  });
+
+  it("run every action", async () => {
+    const model = new Model();
+    const log: string[] = [];
+    const root = show(
+      Text("a")
+        .onAppear(() => log.push("appear 1"))
+        .onAppear(() => log.push("appear 2"))
+        .onChange({ of: () => model.count }, () => log.push("change 1"))
+        .onChange({ of: () => model.count }, () => log.push("change 2"))
+        .onDisappear(() => log.push("disappear 1"))
+        .onDisappear(() => log.push("disappear 2"))
+        .onTapGesture(() => log.push("tap 1"))
+        .onTapGesture(() => log.push("tap 2")),
+    );
+    await Promise.resolve();
+    model.count = 1;
+    root.querySelector<HTMLElement>(".sui-tappable")!.click();
+    unmount();
+    const names = ["appear", "change", "tap", "disappear"];
+    expect(log.toSorted()).toEqual(names.flatMap((name) => [`${name} 1`, `${name} 2`]).toSorted());
+  });
+
+  it("disable when any of them does", () => {
+    const model = new Model();
+    const button = show(
+      Button("a", () => {})
+        .disabled(() => model.isOn)
+        .disabled(() => model.count > 0),
+    ).querySelector("button")!;
+    const states: [boolean, number][] = [[false, 0], [true, 0], [true, 1], [false, 1], [false, 0]];
+    for (const [isOn, count] of states) {
+      model.isOn = isOn;
+      model.count = count;
+      expect(button.disabled).toBe(isOn || count > 0);
+    }
+  });
+});
+
 describe("layout", () => {
   it("makes a stack fill when its content does, also after a change", () => {
     const model = new Model();
@@ -293,6 +353,121 @@ describe("If", () => {
     model.count = 0;
     expect(root.textContent).toBe("no");
   });
+
+  class Flags extends Observable {
+    @State accessor values: readonly boolean[] = [];
+  }
+
+  /** Every list of `length` booleans. */
+  const combinations = (length: number): boolean[][] =>
+    Array.from({ length: 2 ** length }, (_, bits) => Array.from({ length }, (_, index) => Boolean(bits & (1 << index))));
+
+  const chain = (length: number, hasElse: boolean, condition: (index: number) => unknown): Child => {
+    let view = If(condition(0), () => Text("0"));
+    for (let index = 1; index < length; index++) view = view.elseIf(condition(index), () => Text(`${index}`));
+    return hasElse ? view.else(() => Text("else")) : view;
+  };
+
+  /** What `if`, `else if` and `else` of the language do. */
+  const expected = (values: readonly boolean[], hasElse: boolean) => {
+    const first = values.indexOf(true);
+    return first >= 0 ? `${first}` : hasElse ? "else" : "";
+  };
+
+  describe.each([1, 2, 3, 4])("with %i conditions", (length) => {
+    it.each([true, false])("shows the first true branch after each change (else: %s)", (hasElse) => {
+      const flags = new Flags();
+      flags.values = combinations(length)[0]!;
+      const root = show(Text("<"), chain(length, hasElse, (index) => () => flags.values[index]), Text(">"));
+      for (const from of combinations(length)) {
+        for (const to of combinations(length)) {
+          flags.values = from;
+          flags.values = to;
+          expect(root.textContent, `${from} to ${to}`).toBe(`<${expected(to, hasElse)}>`);
+        }
+      }
+    });
+
+    it.each([true, false])("accepts conditions that are not reactive (else: %s)", (hasElse) => {
+      for (const values of combinations(length)) {
+        const root = show(chain(length, hasElse, (index) => values[index]));
+        expect(root.textContent, `${values}`).toBe(expected(values, hasElse));
+        unmount();
+      }
+    });
+  });
+
+  it("keeps the view of a branch while it stays the first true one", () => {
+    const flags = new Flags();
+    flags.values = [false, true, false];
+    const root = show(chain(3, true, (index) => () => flags.values[index]));
+    const el = root.querySelector(".sui-text");
+    flags.values = [false, true, true];
+    expect(root.querySelector(".sui-text")).toBe(el);
+    flags.values = [true, true, true];
+    flags.values = [false, true, true];
+    expect(root.textContent).toBe("1");
+    expect(root.querySelector(".sui-text")).not.toBe(el);
+  });
+
+  it("does not run a condition after a true one", () => {
+    class Page extends Observable {
+      @State accessor user: { name: string } | null = null;
+    }
+    const page = new Page();
+    const root = show(
+      If(() => !page.user, () => Text("nobody"))
+        .elseIf(() => page.user!.name === "Ann", () => Text("hi Ann"))
+        .else(() => Text(page.user!.name)),
+    );
+    expect(root.textContent).toBe("nobody");
+    page.user = { name: "Ann" };
+    expect(root.textContent).toBe("hi Ann");
+    page.user = { name: "Bo" };
+    expect(root.textContent).toBe("Bo");
+    page.user = null;
+    expect(root.textContent).toBe("nobody");
+  });
+
+  it("lets go of a branch that is replaced", () => {
+    const flags = new Flags();
+    const log: string[] = [];
+    const branch = (name: string) => () => Text(name).onDisappear(() => log.push(name));
+    flags.values = [true, false];
+    show(
+      If(() => flags.values[0], branch("a"))
+        .elseIf(() => flags.values[1], branch("b"))
+        .else(branch("c")),
+    );
+    flags.values = [false, true];
+    flags.values = [false, false];
+    flags.values = [true, true];
+    expect(log).toEqual(["a", "b", "c"]);
+  });
+
+  it("does not change when a branch is added to it", () => {
+    const start = If(false, () => Text("a"));
+    const first = start.elseIf(true, () => Text("b"));
+    const second = start.else(() => Text("c"));
+    expect(show(Text("<"), start, first, second).textContent).toBe("<bc");
+  });
+
+  it("can be inside a branch of another one", () => {
+    const flags = new Flags();
+    const [a, b, c] = [0, 1, 2].map((index) => () => flags.values[index]);
+    flags.values = [false, false, false];
+    const root = show(
+      If(a, () => Text("a")).else(() => [
+        Text("-"),
+        If(b, () => Text("b")).elseIf(c, () => Text("c")).else(() => Text("d")),
+      ]),
+    );
+    for (const values of combinations(3)) {
+      flags.values = values;
+      const inner = values[1] ? "b" : values[2] ? "c" : "d";
+      expect(root.textContent, `${values}`).toBe(values[0] ? "a" : `-${inner}`);
+    }
+  });
 });
 
 describe("ForEach", () => {
@@ -323,6 +498,28 @@ describe("ForEach", () => {
     expect(root.textContent).toBe("<2>");
     model.items = [];
     expect(root.textContent).toBe("<>");
+  });
+
+  it("goes from any list to any other, and keeps the views of items that stay", () => {
+    const [a, b, c] = [new Item(1), new Item(2), new Item(3)];
+    const lists = [
+      [], [a], [b], [c], [a, b], [b, a], [a, c], [c, a], [b, c], [c, b],
+      [a, b, c], [a, c, b], [b, a, c], [b, c, a], [c, a, b], [c, b, a],
+    ];
+    const model = modelWith();
+    const root = show(Text("<"), ForEach(() => model.items, ({ text }) => Text(text)), Text(">"));
+    const views = () => new Map([...root.querySelectorAll(".sui-text")].map((el) => [el.textContent, el]));
+    for (const from of lists) {
+      for (const to of lists) {
+        model.items = from;
+        const before = views();
+        model.items = to;
+        const name = `${from.map(({ id }) => id)} to ${to.map(({ id }) => id)}`;
+        expect(root.textContent, name).toBe(`<${to.map(({ text }) => text).join("")}>`);
+        const after = views();
+        for (const { text } of to) if (before.has(text)) expect(after.get(text), name).toBe(before.get(text));
+      }
+    }
   });
 
   it("makes a view again when its item is replaced", () => {

@@ -841,47 +841,52 @@ function nodesBetween(start: Node, end: Node): ChildNode[] {
   return nodes;
 }
 
+interface Branch {
+  readonly condition: Value<unknown>;
+  readonly content: () => Child;
+}
+
 class IfContent extends DynamicContent {
-  readonly #condition: Value<unknown>;
-  readonly #then: () => Child;
-  readonly #otherwise: (() => Child) | undefined;
+  readonly #branches: readonly Branch[];
 
-  constructor(condition: Value<unknown>, then: () => Child, otherwise?: () => Child) {
+  constructor(branches: readonly Branch[]) {
     super();
-    this.#condition = condition;
-    this.#then = then;
-    this.#otherwise = otherwise;
+    this.#branches = branches;
   }
 
-  else(content: () => Child): IfContent {
-    return new IfContent(this.#condition, this.#then, content);
+  /** The last branch, so nothing can follow it. */
+  else(content: () => Child): DynamicContent {
+    return this.elseIf(true, content);
   }
 
-  /** Use this for `else if`. */
+  /** Use this for `else if`, as often as you need. */
   elseIf(condition: Value<unknown>, content: () => Child): IfContent {
-    return this.else(() => If(condition, content));
+    return new IfContent([...this.#branches, { condition, content }]);
   }
 
   mount(host: Host, before: Node | null): void {
     const region = new Region(host, before);
-    let shown: { isTrue: boolean; content: Content } | undefined = keep(this, () => shown);
-    let previous: boolean | undefined;
+    let shown: { branch: Branch | undefined; content: Content } | undefined = keep(this, () => shown);
+    let previous: Branch | undefined | null = null;
 
-    bind(this.#condition, (value) => {
-      const isTrue = Boolean(value);
-      if (isTrue === previous) return;
-      previous = isTrue;
-      region.replace(() => {
-        if (shown?.isTrue !== isTrue) shown = { isTrue, content: isTrue ? this.#then() : this.#otherwise?.() };
-        return shown.content;
-      });
-    });
+    // conditions after the first true one do not run, they can depend on the ones before them
+    bind<Branch | undefined>(
+      () => this.#branches.find(({ condition }) => resolve(condition)),
+      (branch) => {
+        if (branch === previous) return;
+        previous = branch;
+        region.replace(() => {
+          if (!shown || shown.branch !== branch) shown = { branch, content: branch?.content() };
+          return shown.content;
+        });
+      },
+    );
   }
 }
 
-/** Keeps its content until the condition changes between true and false. */
+/** Shows the first branch with a true condition, and keeps its content until a different branch is the first. */
 export function If(condition: Value<unknown>, content: () => Child): IfContent {
-  return new IfContent(condition, content);
+  return new IfContent([{ condition, content }]);
 }
 
 type Id<T> = keyof T | ((item: T) => unknown);
